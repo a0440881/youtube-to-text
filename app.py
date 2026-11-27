@@ -99,15 +99,18 @@ class AdminUpdatePasswordRequest(BaseModel):
     new_password: str
 
 class AdminUpdateQuotaRequest(BaseModel):
-    daily_limit: int
+    quota: Optional[int] = None
+    daily_limit: Optional[int] = None
 
 class AdminCreateUserRequest(BaseModel):
     username: str
     password: str
+    quota: Optional[int] = None
     daily_limit: Optional[int] = None
 
 class AdminSetGlobalLimitRequest(BaseModel):
-    default_daily_limit: int
+    default_quota: Optional[int] = None
+    default_daily_limit: Optional[int] = None
 
 class AdminSaveGroqKeyRequest(BaseModel):
     groq_api_key: str
@@ -272,9 +275,12 @@ async def admin_change_quota(
     authorization: Optional[str] = Header(None)
 ):
     require_admin(authorization=authorization)
+    target_quota = req.quota if req.quota is not None else req.daily_limit
+    if target_quota is None:
+        raise HTTPException(status_code=400, detail="請提供額度數值")
     try:
-        db.admin_update_quota(user_id, req.daily_limit)
-        return {"success": True, "message": f"每日配額已成功修改為 {req.daily_limit} 次"}
+        db.admin_update_quota(user_id, target_quota)
+        return {"success": True, "message": f"用戶總額度已成功修改為 {target_quota} 次"}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -299,7 +305,8 @@ async def admin_get_settings(authorization: Optional[str] = Header(None)):
         masked = groq_key[:6] + "..." + groq_key[-4:] if len(groq_key) > 10 else "***"
     return {
         "success": True,
-        "default_daily_limit": db.get_global_default_daily_limit(),
+        "default_quota": db.get_global_default_quota(),
+        "default_daily_limit": db.get_global_default_quota(),
         "groq_configured": bool(groq_key),
         "groq_masked_key": masked
     }
@@ -307,10 +314,12 @@ async def admin_get_settings(authorization: Optional[str] = Header(None)):
 @app.post("/api/admin/settings")
 async def admin_set_settings(req: AdminSetGlobalLimitRequest, authorization: Optional[str] = Header(None)):
     require_admin(authorization=authorization)
-    if req.default_daily_limit < 0:
+    target_limit = req.default_quota if req.default_quota is not None else req.default_daily_limit
+    if target_limit is None or target_limit < 0:
         raise HTTPException(status_code=400, detail="配額不能為負數")
-    db.set_setting("default_daily_limit", str(req.default_daily_limit))
-    return {"success": True, "message": f"全域普通會員每日預設額度已調整為 {req.default_daily_limit} 次"}
+    db.set_setting("default_signup_quota", str(target_limit))
+    db.set_setting("default_daily_limit", str(target_limit))
+    return {"success": True, "message": f"新會員註冊預設贈送額度已調整為 {target_limit} 次"}
 
 @app.post("/api/admin/settings/groq")
 async def admin_set_groq_key(req: AdminSaveGroqKeyRequest, authorization: Optional[str] = Header(None)):
@@ -326,7 +335,8 @@ async def admin_set_groq_key(req: AdminSaveGroqKeyRequest, authorization: Option
 async def admin_create_member(req: AdminCreateUserRequest, authorization: Optional[str] = Header(None)):
     require_admin(authorization=authorization)
     try:
-        new_u = db.admin_create_user(req.username, req.password, req.daily_limit)
+        target_quota = req.quota if req.quota is not None else req.daily_limit
+        new_u = db.admin_create_user(req.username, req.password, quota=target_quota)
         return {"success": True, "user": new_u, "message": f"成功建立會員【{req.username}】"}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -671,52 +681,53 @@ def transcribe_with_whisper(
     actual_audio_file = None
     last_dl_error = None
 
-    if progress_callback:
-        progress_callback({
-            "stage": "download_start",
-            "percent": 10,
-            "detail": "準備下載影片音訊..."
-        })
+    try:
+        if progress_callback:
+            progress_callback({
+                "stage": "download_start",
+                "percent": 10,
+                "detail": "準備下載影片音訊..."
+            })
 
-    for clients in [['android', 'web'], ['android'], None]:
-        ydl_opts = {
-            'format': 'ba/b',
-            'outtmpl': output_template,
-            'ffmpeg_location': ffmpeg_path,
-            'progress_hooks': [ydl_progress_hook],
-            'postprocessors': [{
-                'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'mp3',
-                'preferredquality': '64',
-            }],
-            'quiet': True,
-            'no_warnings': True,
-            'nocheckcertificate': True,
-            'socket_timeout': 30,
-        }
-        if clients:
-            ydl_opts['extractor_args'] = {'youtube': {'player_client': clients}}
-        
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([clean_url])
+        for clients in [['android', 'web'], ['android'], None]:
+            ydl_opts = {
+                'format': 'ba/b',
+                'outtmpl': output_template,
+                'ffmpeg_location': ffmpeg_path,
+                'progress_hooks': [ydl_progress_hook],
+                'postprocessors': [{
+                    'key': 'FFmpegExtractAudio',
+                    'preferredcodec': 'mp3',
+                    'preferredquality': '64',
+                }],
+                'quiet': True,
+                'no_warnings': True,
+                'nocheckcertificate': True,
+                'socket_timeout': 30,
+            }
+            if clients:
+                ydl_opts['extractor_args'] = {'youtube': {'player_client': clients}}
             
-            expected_mp3 = str(TEMP_DIR / f"{video_id}_{file_id}.mp3")
-            if os.path.exists(expected_mp3):
-                actual_audio_file = expected_mp3
-                break
-            else:
-                for f in TEMP_DIR.glob(f"{video_id}_{file_id}.*"):
-                    actual_audio_file = str(f)
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    ydl.download([clean_url])
+                
+                expected_mp3 = str(TEMP_DIR / f"{video_id}_{file_id}.mp3")
+                if os.path.exists(expected_mp3):
+                    actual_audio_file = expected_mp3
                     break
-                if actual_audio_file:
-                    break
-        except Exception as e:
-            last_dl_error = e
-            continue
+                else:
+                    for f in TEMP_DIR.glob(f"{video_id}_{file_id}.*"):
+                        actual_audio_file = str(f)
+                        break
+                    if actual_audio_file:
+                        break
+            except Exception as e:
+                last_dl_error = e
+                continue
 
-    if not actual_audio_file or not os.path.exists(actual_audio_file):
-        raise Exception(f"音訊下載失敗：{last_dl_error or '無法獲取音訊串流'}")
+        if not actual_audio_file or not os.path.exists(actual_audio_file):
+            raise Exception(f"音訊下載失敗：{last_dl_error or '無法獲取音訊串流'}")
 
         # --- Check for Groq Cloud API Acceleration (20x Faster) ---
         groq_key = get_groq_api_key()
@@ -857,15 +868,15 @@ async def transcribe_stream(
     if not user:
         raise HTTPException(
             status_code=401,
-            detail="請先註冊或登入會員，登入後每天享 3 次免費轉換額度！"
+            detail="請先註冊或登入會員，新註冊即享 5 次免費轉換額度！"
         )
 
-    # 2. Member daily quota check
+    # 2. Member quota check
     quota = db.get_user_quota(user["id"])
     if not quota["can_convert"]:
         raise HTTPException(
             status_code=403,
-            detail=f"您今日的免費轉換次數已達上限（{quota['used_today']}/{quota['daily_limit']} 次），額度將於明日 00:00 自動重置！"
+            detail=f"您的免費轉換額度已用完（已使用 {quota.get('total_used', 0)}/{quota.get('total_quota', 0)} 次）。請聯絡管理員為您的帳號增加額度！"
         )
 
     video_id = extract_video_id(url)
@@ -1151,13 +1162,13 @@ async def start_task(
 ):
     user = get_current_user(authorization=authorization)
     if not user:
-        raise HTTPException(status_code=401, detail="請先註冊或登入會員，每天享 3 次免費轉換額度！")
+        raise HTTPException(status_code=401, detail="請先註冊或登入會員，新註冊即享 5 次免費轉換額度！")
 
     quota = db.get_user_quota(user["id"])
     if not quota["can_convert"]:
         raise HTTPException(
             status_code=403,
-            detail=f"您今日的免費轉換次數已達上限（{quota['used_today']}/{quota['daily_limit']} 次），額度將於明日 00:00 自動重置！"
+            detail=f"您的免費轉換額度已用完（已使用 {quota.get('total_used', 0)}/{quota.get('total_quota', 0)} 次）。請聯絡管理員為您的帳號增加額度！"
         )
 
     video_id = extract_video_id(req.url)
@@ -1287,14 +1298,14 @@ async def transcribe_video(
     if not user:
         raise HTTPException(
             status_code=401,
-            detail="請先註冊或登入會員，登入後每天享 3 次免費轉換額度！"
+            detail="請先註冊或登入會員，新註冊即享 5 次免費轉換額度！"
         )
 
     quota = db.get_user_quota(user["id"])
     if not quota["can_convert"]:
         raise HTTPException(
             status_code=403,
-            detail=f"您今日的免費轉換次數已達上限（{quota['used_today']}/{quota['daily_limit']} 次），額度將於明日 00:00 自動重置！"
+            detail=f"您的免費轉換額度已用完（已使用 {quota.get('total_used', 0)}/{quota.get('total_quota', 0)} 次）。請聯絡管理員為您的帳號增加額度！"
         )
 
     video_id = extract_video_id(req.url)

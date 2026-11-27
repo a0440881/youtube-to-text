@@ -72,7 +72,7 @@
             <span class="sm:hidden">YouTube 轉文字</span>
             <span class="text-[10px] sm:text-xs bg-red-100 text-red-700 font-semibold px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full">Studio</span>
           </h1>
-          <p class="text-[11px] text-slate-400 hidden md:block">雙引擎轉錄 · AI 重點摘要 · 每日免費額度 · TXT/SRT 一鍵導出</p>
+          <p class="text-[11px] text-slate-400 hidden md:block">雙引擎轉錄 · AI 重點摘要 · 註冊即送 5 次免費額度 · TXT/SRT 一鍵導出</p>
         </div>
       </div>
 
@@ -91,7 +91,7 @@
             class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
           >
             <span>註冊</span>
-            <span class="text-[10px] bg-red-800/60 px-1 py-0.2 sm:px-1.5 sm:py-0.5 rounded-full hidden xs:inline">免費3次</span>
+            <span class="text-[10px] bg-red-800/60 px-1 py-0.2 sm:px-1.5 sm:py-0.5 rounded-full hidden xs:inline">免費5次</span>
           </button>
         </div>
 
@@ -117,10 +117,10 @@
             <span>👑 <span class="hidden sm:inline">管理後台</span></span>
           </button>
 
-          <!-- Daily Quota Badge -->
+          <!-- Quota Badge -->
           <div id="navQuotaWrapper" class="flex items-center gap-0.5 sm:gap-1 bg-slate-100 border border-slate-200/80 px-2 sm:px-2.5 py-1 rounded-xl text-xs shrink-0">
-            <span class="text-slate-500 font-medium hidden md:inline">今日額度：</span>
-            <span id="navQuotaBadge" class="font-bold text-red-600 font-mono">3 / 3</span>
+            <span class="text-slate-500 font-medium hidden md:inline">剩餘額度：</span>
+            <span id="navQuotaBadge" class="font-bold text-emerald-600 font-mono">5 / 5</span>
             <span class="text-slate-400 text-[10px]">次</span>
           </div>
 
@@ -627,7 +627,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
         </svg>
         <div class="text-[11px] leading-relaxed">
-          <span class="font-bold">會員權益：</span>普通會員登入後每天享 <b>3 次免費轉換</b>，自建歷史存檔隨時查閱。
+          <span class="font-bold">會員權益：</span>普通會員新註冊即送 <b>5 次免費轉換額度</b>，自建歷史存檔隨時查閱。
         </div>
       </div>
 
@@ -731,7 +731,7 @@
               超級會員管理控制台
               <span class="text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded-full">alexaikoaok</span>
             </h3>
-            <p class="text-[10px] sm:text-xs text-slate-400">管理註冊用戶、修改每日轉換上限與磁碟維護</p>
+            <p class="text-[10px] sm:text-xs text-slate-400">管理註冊用戶、修改會員總配額與磁碟維護</p>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
@@ -778,7 +778,7 @@
                 <th class="p-2.5">ID</th>
                 <th class="p-2.5">用戶名稱</th>
                 <th class="p-2.5">身份角色</th>
-                <th class="p-2.5">今日額度</th>
+                <th class="p-2.5">轉換額度 (剩餘/總額)</th>
                 <th class="p-2.5">歷史存檔</th>
                 <th class="p-2.5">註冊日期</th>
                 <th class="p-2.5 text-right">操作管理</th>
@@ -817,8 +817,8 @@
       <div id="adminPaneSystem" class="hidden space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-0.5">
         <!-- Default Quota Settings Card -->
         <div class="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-2">
-          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">全域普通會員預設每日轉換次數</h4>
-          <p class="text-xs text-slate-500">新註冊或未單獨指定額度的會員，每天自動分配的免費次數：</p>
+          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">全域新註冊會員預設贈送轉換次數</h4>
+          <p class="text-xs text-slate-500">新註冊的普通會員自動分配的初始免費轉換次數（預設 5 次）：</p>
           <div class="flex items-center space-x-2">
             <input id="adminGlobalLimitInput" type="number" min="0" class="w-28 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-1 focus:ring-amber-500">
             <button onclick="adminSaveGlobalLimit()" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold transition cursor-pointer">
@@ -1110,7 +1110,7 @@
         // Update UI
         updateAuthStateUI(data.user);
         closeAuthModal();
-        showToast(currentAuthMode === 'login' ? `歡迎回來，${data.user.username}！` : `註冊成功！今日贈送 3 次免費轉錄！`);
+        showToast(currentAuthMode === 'login' ? `歡迎回來，${data.user.username}！` : `註冊成功！已為您發放 5 次免費轉錄額度！`);
 
         // Refresh quota badge
         fetchUserQuota();
@@ -1194,8 +1194,8 @@
       if (quota.is_unlimited) {
         badge.innerHTML = `<span class="text-amber-600 font-bold">無限次 (∞)</span>`;
       } else {
-        const remaining = quota.remaining_today !== undefined ? quota.remaining_today : 3;
-        const total = quota.daily_limit || 3;
+        const remaining = quota.remaining_quota !== undefined ? quota.remaining_quota : (quota.remaining_today !== undefined ? quota.remaining_today : 5);
+        const total = quota.total_quota !== undefined ? quota.total_quota : (quota.daily_limit || 5);
         badge.innerText = `${remaining} / ${total}`;
         if (remaining <= 0) {
           badge.className = 'font-bold text-rose-600 font-mono';
@@ -1237,7 +1237,7 @@
       }
 
       if (!authToken) {
-        openAuthModal('login', '請先登入會員以享有每日 3 次免費轉錄服務');
+        openAuthModal('login', '請先註冊或登入會員，新註冊即享 5 次免費轉錄服務');
         return;
       }
 
@@ -2000,7 +2000,7 @@
 
           const quotaDisplay = u.is_admin 
             ? `<span class="text-amber-700 font-semibold font-mono">無限次 (∞)</span>`
-            : `<span class="font-mono font-bold ${u.remaining_today <= 0 ? 'text-rose-600' : 'text-slate-800'}">${u.used_today} / ${u.effective_limit} 次</span>`;
+            : `<span class="font-mono font-bold ${u.remaining_quota <= 0 ? 'text-rose-600' : 'text-emerald-700'}">剩餘 ${u.remaining_quota} / 總額 ${u.total_quota} 次</span><span class="text-slate-400 text-[10px] block">(已用 ${u.total_conversions || 0} 次)</span>`;
 
           const dateStr = u.created_at ? u.created_at.split(' ')[0] : '--';
 
@@ -2012,7 +2012,7 @@
             <td class="p-2.5 font-mono text-slate-600">${u.saved_history_count || 0} 篇</td>
             <td class="p-2.5 text-slate-500 font-mono">${dateStr}</td>
             <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
-              <button onclick="adminChangeQuotaPrompt(${u.id}, '${escapeHtmlAttr(u.username)}', ${u.effective_limit})" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-slate-700 transition cursor-pointer" title="修改每日轉換次數">
+              <button onclick="adminChangeQuotaPrompt(${u.id}, '${escapeHtmlAttr(u.username)}', ${u.total_quota || 5}, ${u.total_conversions || 0})" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-slate-700 transition cursor-pointer" title="修改會員轉換總額度">
                 ✏️ 改額度
               </button>
               <button onclick="adminChangePasswordPrompt(${u.id}, '${escapeHtmlAttr(u.username)}')" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-slate-700 transition cursor-pointer" title="重設該用戶密碼">
@@ -2041,8 +2041,8 @@
         alert('密碼長度至少需要 6 個字元');
         return;
       }
-      const limitStr = prompt(`請設定該會員「每日免費轉換額度上限」(預設3次，若留空則使用預設值)：`, '3');
-      const limit = limitStr ? parseInt(limitStr, 10) : 3;
+      const limitStr = prompt(`請設定該會員「初始免費轉換總額度」(預設5次，若留空則使用預設值)：`, '5');
+      const limit = limitStr ? parseInt(limitStr, 10) : 5;
 
       try {
         const res = await fetch('/api/admin/users/create', {
@@ -2054,6 +2054,7 @@
           body: JSON.stringify({
             username: username.trim(),
             password: password.trim(),
+            quota: limit,
             daily_limit: limit
           })
         });
@@ -2066,8 +2067,8 @@
       }
     };
 
-    window.adminChangeQuotaPrompt = async function(userId, username, currentLimit) {
-      const val = prompt(`請輸入為會員【${username}】設定的「每日免費轉換次數上限」：`, currentLimit);
+    window.adminChangeQuotaPrompt = async function(userId, username, currentTotal, usedCount) {
+      const val = prompt(`請輸入為會員【${username}】設定的「轉換總額度上限」次數：\n（目前已累計使用 ${usedCount} 次，若設定為 10 則剩餘可用 ${Math.max(0, 10 - usedCount)} 次）`, currentTotal);
       if (val === null) return;
       const newLimit = parseInt(val, 10);
       if (isNaN(newLimit) || newLimit < 0) {
@@ -2082,7 +2083,7 @@
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${authToken}`
           },
-          body: JSON.stringify({ daily_limit: newLimit })
+          body: JSON.stringify({ quota: newLimit, daily_limit: newLimit })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || '設定失敗');
@@ -2177,7 +2178,7 @@
         });
         const dataSet = await resSet.json();
         if (dataSet.success) {
-          document.getElementById('adminGlobalLimitInput').value = dataSet.default_daily_limit;
+          document.getElementById('adminGlobalLimitInput').value = dataSet.default_quota !== undefined ? dataSet.default_quota : dataSet.default_daily_limit;
 
           // Groq Status
           const groqBadge = document.getElementById('adminGroqBadge');
@@ -2221,7 +2222,7 @@
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${authToken}`
           },
-          body: JSON.stringify({ default_daily_limit: val })
+          body: JSON.stringify({ default_quota: val, default_daily_limit: val })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || '儲存失敗');

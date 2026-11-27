@@ -122,6 +122,13 @@ def init_db():
             cursor.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0")
         if "custom_daily_limit" not in columns:
             cursor.execute("ALTER TABLE users ADD COLUMN custom_daily_limit INTEGER DEFAULT NULL")
+        if "total_quota" not in columns:
+            cursor.execute("ALTER TABLE users ADD COLUMN total_quota INTEGER DEFAULT 5")
+            cursor.execute("UPDATE users SET total_quota = 999999 WHERE is_admin = 1")
+
+        # Set default system settings
+        cursor.execute("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('default_signup_quota', '5')")
+        cursor.execute("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('default_daily_limit', '5')")
 
         # Ensure super admin account exists
         cursor.execute("SELECT id FROM users WHERE LOWER(username) = ?", (SUPER_ADMIN_USERNAME.lower(),))
@@ -167,11 +174,14 @@ def set_setting(key: str, value: str):
         )
         conn.commit()
 
-def get_global_default_daily_limit() -> int:
+def get_global_default_quota() -> int:
     try:
-        return int(get_setting("default_daily_limit", "3"))
+        return int(get_setting("default_signup_quota", "5"))
     except Exception:
-        return 3
+        return 5
+
+def get_global_default_daily_limit() -> int:
+    return get_global_default_quota()
 
 def register_user(username: str, password: str) -> Dict[str, Any]:
     username = username.strip()
@@ -182,14 +192,14 @@ def register_user(username: str, password: str) -> Dict[str, Any]:
 
     pwd_hash, salt = hash_password(password)
     is_admin = 1 if username.lower() == SUPER_ADMIN_USERNAME.lower() else 0
-    custom_limit = 999999 if is_admin else None
+    total_quota = 999999 if is_admin else get_global_default_quota()
 
     with get_connection() as conn:
         cursor = conn.cursor()
         try:
             cursor.execute(
-                "INSERT INTO users (username, password_hash, salt, is_admin, custom_daily_limit) VALUES (?, ?, ?, ?, ?)",
-                (username, pwd_hash, salt, is_admin, custom_limit)
+                "INSERT INTO users (username, password_hash, salt, is_admin, total_quota, custom_daily_limit) VALUES (?, ?, ?, ?, ?, ?)",
+                (username, pwd_hash, salt, is_admin, total_quota, total_quota)
             )
             user_id = cursor.lastrowid
             conn.commit()
@@ -285,42 +295,43 @@ def user_change_password(user_id: int, old_password: str, new_password: str):
         conn.commit()
 
 def get_user_quota(user_id: int) -> Dict[str, Any]:
-    today = datetime.now().strftime("%Y-%m-%d")
-    default_limit = get_global_default_daily_limit()
+    default_quota = get_global_default_quota()
 
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT username, is_admin, custom_daily_limit FROM users WHERE id = ?", (user_id,))
+        cursor.execute("SELECT username, is_admin, total_quota, custom_daily_limit FROM users WHERE id = ?", (user_id,))
         user_row = cursor.fetchone()
 
         is_admin = bool(user_row["is_admin"]) if user_row else False
-        custom_limit = user_row["custom_daily_limit"] if user_row else None
+        
+        # Calculate total conversions by this user
+        cursor.execute(
+            "SELECT COUNT(*) FROM conversions WHERE user_id = ?",
+            (user_id,)
+        )
+        total_used = cursor.fetchone()[0]
 
         if is_admin:
-            effective_limit = 999999
+            total_quota = 999999
+            remaining = 999999
             is_unlimited = True
-        elif custom_limit is not None:
-            effective_limit = int(custom_limit)
-            is_unlimited = False
         else:
-            effective_limit = default_limit
+            t_quota = user_row["total_quota"] if user_row and user_row["total_quota"] is not None else (user_row["custom_daily_limit"] if user_row and user_row["custom_daily_limit"] is not None else default_quota)
+            total_quota = int(t_quota)
+            remaining = max(0, total_quota - total_used)
             is_unlimited = False
-
-        cursor.execute(
-            "SELECT COUNT(*) FROM conversions WHERE user_id = ? AND usage_date = ?",
-            (user_id, today)
-        )
-        used = cursor.fetchone()[0]
-        remaining = max(0, effective_limit - used) if not is_unlimited else 999999
 
         return {
-            "daily_limit": effective_limit,
-            "used_today": used,
-            "remaining_today": remaining,
+            "total_quota": total_quota,
+            "total_used": total_used,
+            "remaining_quota": remaining,
             "is_unlimited": is_unlimited,
             "is_admin": is_admin,
-            "date": today,
-            "can_convert": is_unlimited or remaining > 0
+            "can_convert": is_unlimited or remaining > 0,
+            # Backwards compatibility fields
+            "daily_limit": total_quota,
+            "used_today": total_used,
+            "remaining_today": remaining,
         }
 
 def record_conversion(user_id: int, video_id: str):
@@ -427,8 +438,7 @@ def save_history_summary(user_id: int, history_id: int, summary_data: Dict[str, 
 # --- Super Admin Management Functions ---
 
 def list_all_users() -> List[Dict[str, Any]]:
-    today = datetime.now().strftime("%Y-%m-%d")
-    default_limit = get_global_default_daily_limit()
+    default_quota = get_global_default_quota()
 
     with get_connection() as conn:
         cursor = conn.cursor()
@@ -437,42 +447,47 @@ def list_all_users() -> List[Dict[str, Any]]:
                 u.id, 
                 u.username, 
                 u.is_admin, 
+                u.total_quota,
                 u.custom_daily_limit, 
                 u.created_at,
-                (SELECT COUNT(*) FROM conversions c WHERE c.user_id = u.id AND c.usage_date = ?) as used_today,
                 (SELECT COUNT(*) FROM conversions c WHERE c.user_id = u.id) as total_conversions,
                 (SELECT COUNT(*) FROM transcripts_history h WHERE h.user_id = u.id) as saved_history_count
             FROM users u
             ORDER BY u.id ASC
-        """, (today,))
+        """)
         users = []
         for row in cursor.fetchall():
             d = dict(row)
             d["is_admin"] = bool(d["is_admin"])
-            effective_limit = d["custom_daily_limit"] if d["custom_daily_limit"] is not None else default_limit
-            d["effective_limit"] = effective_limit
-            d["remaining_today"] = max(0, effective_limit - d["used_today"]) if not d["is_admin"] else 999999
+            t_quota = d["total_quota"] if d["total_quota"] is not None else (d["custom_daily_limit"] if d["custom_daily_limit"] is not None else default_quota)
+            d["total_quota"] = int(t_quota)
+            d["remaining_quota"] = max(0, d["total_quota"] - d["total_conversions"]) if not d["is_admin"] else 999999
+            # Compatibility mappings
+            d["effective_limit"] = d["total_quota"]
+            d["used_today"] = d["total_conversions"]
+            d["remaining_today"] = d["remaining_quota"]
             users.append(d)
         return users
 
-def admin_create_user(username: str, password: str, daily_limit: Optional[int] = None) -> Dict[str, Any]:
+def admin_create_user(username: str, password: str, quota: Optional[int] = None, daily_limit: Optional[int] = None) -> Dict[str, Any]:
     username = username.strip()
     if len(username) < 3:
         raise ValueError("用戶名稱長度至少需要 3 個字元")
     if len(password) < 6:
         raise ValueError("密碼長度至少需要 6 個字元")
 
+    target_quota = quota if quota is not None else (daily_limit if daily_limit is not None else get_global_default_quota())
     pwd_hash, salt = hash_password(password)
     with get_connection() as conn:
         cursor = conn.cursor()
         try:
             cursor.execute(
-                "INSERT INTO users (username, password_hash, salt, custom_daily_limit) VALUES (?, ?, ?, ?)",
-                (username, pwd_hash, salt, daily_limit)
+                "INSERT INTO users (username, password_hash, salt, total_quota, custom_daily_limit) VALUES (?, ?, ?, ?, ?)",
+                (username, pwd_hash, salt, target_quota, target_quota)
             )
             user_id = cursor.lastrowid
             conn.commit()
-            return {"id": user_id, "username": username, "daily_limit": daily_limit}
+            return {"id": user_id, "username": username, "total_quota": target_quota, "daily_limit": target_quota}
         except sqlite3.IntegrityError:
             raise ValueError("該用戶名已被使用")
 
@@ -491,14 +506,14 @@ def admin_update_password(user_id: int, new_password: str):
             raise ValueError("找不到該用戶")
         conn.commit()
 
-def admin_update_quota(user_id: int, daily_limit: int):
-    if daily_limit < 0:
-        raise ValueError("每日轉換次數不能為負數")
+def admin_update_quota(user_id: int, new_quota: int):
+    if new_quota < 0:
+        raise ValueError("總配額轉換次數不能為負數")
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "UPDATE users SET custom_daily_limit = ? WHERE id = ?",
-            (daily_limit, user_id)
+            "UPDATE users SET total_quota = ?, custom_daily_limit = ? WHERE id = ?",
+            (new_quota, new_quota, user_id)
         )
         if cursor.rowcount == 0:
             raise ValueError("找不到該用戶")
