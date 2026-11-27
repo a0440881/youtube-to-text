@@ -1,0 +1,2366 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>YouTube 影片音訊轉文字工具 - 本地轉錄工作站</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-red-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between">
+      <!-- Logo & Brand -->
+      <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-red-600 to-red-500 flex items-center justify-center text-white shadow-md shadow-red-200">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+            <path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-1.5">
+            <span class="hidden sm:inline">YouTube 語音轉文字工作站</span>
+            <span class="sm:hidden">YouTube 轉文字</span>
+            <span class="text-[10px] sm:text-xs bg-red-100 text-red-700 font-semibold px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full">Studio</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 hidden md:block">雙引擎轉錄 · AI 重點摘要 · 每日免費額度 · TXT/SRT 一鍵導出</p>
+        </div>
+      </div>
+
+      <!-- User Auth & Quota Bar -->
+      <div id="authNavContainer" class="flex items-center space-x-1.5 sm:space-x-2.5">
+        <!-- Guest State -->
+        <div id="guestNav" class="flex items-center space-x-1.5 sm:space-x-2">
+          <button
+            onclick="openAuthModal('login')"
+            class="px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 border border-slate-300 rounded-lg hover:bg-slate-50 transition shadow-2xs cursor-pointer active:scale-95"
+          >
+            登入
+          </button>
+          <button
+            onclick="openAuthModal('register')"
+            class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
+          >
+            <span>註冊</span>
+            <span class="text-[10px] bg-red-800/60 px-1 py-0.2 sm:px-1.5 sm:py-0.5 rounded-full hidden xs:inline">免費3次</span>
+          </button>
+        </div>
+
+        <!-- Member State (Logged in) -->
+        <div id="memberNav" class="hidden flex items-center space-x-1.5 sm:space-x-2">
+          <!-- History Button -->
+          <button
+            id="historyNavBtn"
+            onclick="openHistoryModal()"
+            class="px-2 sm:px-2.5 py-1 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-xl transition flex items-center gap-1 cursor-pointer active:scale-95 shrink-0"
+            title="查看我的轉錄歷史紀錄"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="hidden sm:inline">歷史紀錄</span>
+          </button>
+
+          <!-- Super Admin Button (Shown only for alexaikoaok) -->
+          <button
+            id="adminNavBtn"
+            onclick="openAdminModal()"
+            class="hidden px-2 sm:px-2.5 py-1 text-xs font-semibold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl shadow-xs transition flex items-center gap-1 cursor-pointer active:scale-95 shrink-0"
+          >
+            <span>👑 <span class="hidden sm:inline">管理後台</span></span>
+          </button>
+
+          <!-- Daily Quota Badge -->
+          <div id="navQuotaWrapper" class="flex items-center gap-0.5 sm:gap-1 bg-slate-100 border border-slate-200/80 px-2 sm:px-2.5 py-1 rounded-xl text-xs shrink-0">
+            <span class="text-slate-500 font-medium hidden md:inline">今日額度：</span>
+            <span id="navQuotaBadge" class="font-bold text-red-600 font-mono">3 / 3</span>
+            <span class="text-slate-400 text-[10px]">次</span>
+          </div>
+
+          <!-- User Dropdown & Profile -->
+          <div class="relative">
+            <button
+              id="userProfileBtn"
+              onclick="toggleUserMenu(event)"
+              class="flex items-center space-x-1 p-0.5 rounded-full hover:ring-2 hover:ring-slate-300 transition cursor-pointer"
+            >
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-slate-800 to-slate-700 text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs" id="userAvatar">
+                U
+              </div>
+              <span id="navUsername" class="text-xs font-semibold text-slate-800 max-w-[80px] truncate hidden md:inline">會員</span>
+              <svg class="w-3 h-3 text-slate-400 hidden sm:inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <!-- User Dropdown Menu -->
+            <div id="userMenuDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+              <div class="px-3 py-1.5 border-b border-slate-100 text-slate-400 text-[10px]">
+                登入帳號：<b id="menuUsername" class="text-slate-700 font-semibold">--</b>
+              </div>
+              <button onclick="openChangePasswordModal(); closeUserMenu();" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                <span>修改個人密碼</span>
+              </button>
+              <div class="h-px bg-slate-100 my-1"></div>
+              <button onclick="logoutUser(); closeUserMenu();" class="w-full text-left px-3 py-2 hover:bg-rose-50 flex items-center gap-2 text-rose-600 font-medium cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                <span>登出會員帳號</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-8 flex-1 w-full space-y-4 sm:space-y-6">
+
+    <!-- Hero / Input Section -->
+    <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-sm border border-slate-200/80 transition-all">
+      <div class="max-w-2xl mx-auto text-center space-y-1.5 sm:space-y-2 mb-4 sm:mb-6">
+        <h2 class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
+          貼上 YouTube 網址，一鍵轉成文字
+        </h2>
+        <p class="text-slate-500 text-xs sm:text-base leading-relaxed">
+          支援長片與 Shorts。智慧抓取字幕，無字幕自動調用本地 Whisper AI 語音辨識。
+        </p>
+      </div>
+
+      <!-- URL Input Bar -->
+      <div class="max-w-2xl mx-auto space-y-3 sm:space-y-4">
+        <div class="relative flex items-center">
+          <div class="absolute left-3 sm:left-4 text-slate-400 pointer-events-none">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+            </svg>
+          </div>
+          <input
+            id="urlInput"
+            type="text"
+            placeholder="貼上 YouTube 影片網址（youtu.be 或 watch?v=...）"
+            class="w-full pl-9 sm:pl-12 pr-20 sm:pr-24 py-3 sm:py-3.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all text-xs sm:text-base"
+          />
+          <div class="absolute right-1.5 sm:right-2 flex items-center space-x-1">
+            <button
+              id="clearBtn"
+              class="hidden p-1.5 text-xs text-slate-400 hover:text-slate-600 transition cursor-pointer"
+              title="清除輸入"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+            <button
+              id="pasteBtn"
+              class="px-2.5 py-1 text-xs bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition shadow-2xs font-medium cursor-pointer active:scale-95"
+            >
+              貼上
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Selector Tiles (Super thumb-friendly on mobile!) -->
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
+            <span>選擇轉錄處理模式：</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 sm:gap-3">
+            <!-- Mode 1: Auto (Default) -->
+            <label class="mode-tile relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl border border-red-500 bg-red-50/40 text-red-700 cursor-pointer transition select-none text-center shadow-2xs">
+              <input type="radio" name="transcribeMode" value="auto" checked class="sr-only">
+              <span class="text-base sm:text-lg mb-0.5">🚀</span>
+              <span class="font-bold text-xs sm:text-sm">智慧推薦</span>
+              <span class="text-[10px] text-slate-500 hidden xs:inline mt-0.5">字幕優先+AI</span>
+            </label>
+
+            <!-- Mode 2: Transcript Only -->
+            <label class="mode-tile relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer transition select-none text-center">
+              <input type="radio" name="transcribeMode" value="transcript_only" class="sr-only">
+              <span class="text-base sm:text-lg mb-0.5">⚡️</span>
+              <span class="font-bold text-xs sm:text-sm">極速字幕</span>
+              <span class="text-[10px] text-slate-400 hidden xs:inline mt-0.5">秒級提取</span>
+            </label>
+
+            <!-- Mode 3: Whisper Local AI -->
+            <label class="mode-tile relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer transition select-none text-center">
+              <input type="radio" name="transcribeMode" value="whisper" class="sr-only">
+              <span class="text-base sm:text-lg mb-0.5">🧠</span>
+              <span class="font-bold text-xs sm:text-sm">Whisper AI</span>
+              <span class="text-[10px] text-slate-400 hidden xs:inline mt-0.5">本地神經網路</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Action / Advanced / Start Button -->
+        <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <div class="flex items-center justify-between sm:justify-start">
+            <button
+              id="toggleAdvBtn"
+              class="text-xs text-slate-500 hover:text-slate-800 transition flex items-center gap-1 cursor-pointer py-1"
+            >
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span>進階設定 (模型/語言)</span>
+              <svg id="advChevron" class="w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </button>
+            <span class="text-[10px] text-slate-400 sm:hidden">純本機運行 · 隱私無虞</span>
+          </div>
+
+          <button
+            id="startBtn"
+            class="w-full sm:w-auto px-6 py-3 sm:py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-sm sm:text-sm rounded-xl transition duration-150 shadow-md shadow-red-500/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+          >
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            <span>開始轉錄</span>
+          </button>
+        </div>
+
+        <!-- Advanced Panel (Hidden by default) -->
+        <div id="advPanel" class="hidden bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700">
+          <div>
+            <label class="block font-semibold mb-1 text-slate-800">Whisper AI 模型大小：</label>
+            <select id="modelSizeSelect" class="w-full bg-white border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-red-500 focus:outline-none text-xs">
+              <option value="tiny">Tiny (極速 · 占用資源極少)</option>
+              <option value="base" selected>Base (推薦 · 速度與辨識率兼備)</option>
+              <option value="small">Small (高精度 · 適合語速快或背景雜音多)</option>
+            </select>
+            <p class="text-[10px] text-slate-400 mt-1">首次使用特定模型時會自動加載模型至本機記憶體。</p>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1 text-slate-800">偏好語言：</label>
+            <select id="languageSelect" class="w-full bg-white border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-red-500 focus:outline-none text-xs">
+              <option value="auto" selected>自動辨識語種</option>
+              <option value="zh">中文 (繁體/簡體)</option>
+              <option value="en">English (英文)</option>
+              <option value="ja">日本語 (日文)</option>
+              <option value="ko">한국어 (韓文)</option>
+              <option value="es">Español (西班牙文)</option>
+              <option value="fr">Français (法文)</option>
+            </select>
+            <p class="text-[10px] text-slate-400 mt-1">指定語言可加速識別並提升標點符號精確度。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video Preview Card (Dynamic) -->
+    <div id="videoCard" class="hidden bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-5">
+      <div class="relative w-full sm:w-48 aspect-video sm:aspect-auto sm:h-28 rounded-xl overflow-hidden bg-slate-100 shrink-0">
+        <img id="videoThumb" src="" alt="Thumbnail" class="w-full h-full object-cover">
+        <span id="videoDuration" class="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded font-mono">00:00</span>
+      </div>
+      <div class="flex-1 min-w-0 space-y-1 sm:space-y-1.5 w-full">
+        <div>
+          <span id="captionBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 inline-block">
+            檢查字幕中...
+          </span>
+        </div>
+        <h3 id="videoTitle" class="text-sm sm:text-base font-bold text-slate-900 line-clamp-2 sm:truncate" title="">影片標題載入中...</h3>
+        <p id="videoUploader" class="text-xs text-slate-500 truncate">上傳頻道：--</p>
+        <p id="statusMsg" class="text-xs text-slate-600 font-medium pt-0.5 flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+          <span>正在處理...</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Processing / Real-time Progress State -->
+    <div id="loaderCard" class="hidden bg-white rounded-2xl p-4 sm:p-7 border border-slate-200/90 shadow-sm space-y-4 sm:space-y-6">
+      <!-- Top Title & Badge -->
+      <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h4 id="loaderTitle" class="text-sm sm:text-base font-bold text-slate-900 truncate">正在處理音訊轉錄...</h4>
+            <p id="loaderDesc" class="text-xs text-slate-500 truncate">正在初始化工作環境...</p>
+          </div>
+        </div>
+
+        <!-- Percentage Display -->
+        <div class="flex items-baseline space-x-1 shrink-0 bg-red-50/70 border border-red-100 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl">
+          <span id="progressPercentNum" class="text-xl sm:text-3xl font-extrabold text-red-600 font-mono tracking-tight">0</span>
+          <span class="text-xs sm:text-sm font-bold text-red-500">%</span>
+        </div>
+      </div>
+
+      <!-- Main Animated Progress Bar -->
+      <div class="space-y-1">
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5 relative shadow-inner">
+          <div
+            id="progressBarFill"
+            class="h-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 rounded-full transition-all duration-300 ease-out relative overflow-hidden"
+            style="width: 0%"
+          >
+            <div class="absolute inset-0 bg-white/20 animate-pulse"></div>
+          </div>
+        </div>
+        <div class="flex justify-between items-center text-[10px] sm:text-[11px] text-slate-400 font-mono">
+          <span>0%</span>
+          <span id="progressBarLabel" class="text-slate-600 font-medium truncate max-w-[70%]">正在準備中</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <!-- Stats Grid (ETA, Elapsed, Audio Pos - Mobile 3 columns) -->
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-3">
+        <!-- ETA -->
+        <div class="bg-slate-50/90 border border-slate-200/70 rounded-xl p-2 sm:p-3 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-2.5">
+          <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 w-full">
+            <div class="text-[9px] sm:text-[10px] text-slate-400 font-medium uppercase tracking-wider">預估剩餘</div>
+            <div id="etaText" class="text-xs sm:text-sm font-bold text-slate-800 font-mono truncate">計算中...</div>
+          </div>
+        </div>
+
+        <!-- Elapsed -->
+        <div class="bg-slate-50/90 border border-slate-200/70 rounded-xl p-2 sm:p-3 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-2.5">
+          <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 w-full">
+            <div class="text-[9px] sm:text-[10px] text-slate-400 font-medium uppercase tracking-wider">已花費時間</div>
+            <div id="timerText" class="text-xs sm:text-sm font-bold text-slate-800 font-mono truncate">0 秒</div>
+          </div>
+        </div>
+
+        <!-- Audio Pos -->
+        <div class="bg-slate-50/90 border border-slate-200/70 rounded-xl p-2 sm:p-3 flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-2.5">
+          <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 w-full">
+            <div class="text-[9px] sm:text-[10px] text-slate-400 font-medium uppercase tracking-wider">音訊進度</div>
+            <div id="audioPosText" class="text-xs sm:text-sm font-bold text-slate-800 font-mono truncate">-- / --</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Dictation Snippet Preview -->
+      <div id="liveSnippetCard" class="hidden bg-slate-900 text-slate-100 rounded-xl p-3 sm:p-3.5 border border-slate-800 space-y-1 shadow-sm">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400">
+          <span class="flex items-center gap-1.5 font-semibold text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+            AI 即時聽寫跑馬燈
+          </span>
+          <span id="liveSnippetTime" class="font-mono text-slate-400 text-[9px] bg-slate-800 px-1.5 py-0.5 rounded">00:00</span>
+        </div>
+        <p id="liveSnippetText" class="text-xs text-slate-200 font-sans tracking-wide leading-relaxed italic line-clamp-2">
+          正在聆聽音訊中...
+        </p>
+      </div>
+    </div>
+
+    <!-- Error Alert Card -->
+    <div id="errorCard" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3.5 sm:p-4 flex items-start gap-2.5">
+      <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <div class="flex-1 text-xs sm:text-sm">
+        <h5 class="font-bold">轉錄發生錯誤</h5>
+        <p id="errorDesc" class="text-xs mt-0.5 text-rose-700 leading-relaxed"></p>
+      </div>
+      <button onclick="document.getElementById('errorCard').classList.add('hidden')" class="text-rose-500 hover:text-rose-700 cursor-pointer p-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Results Section -->
+    <div id="resultSection" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+      <!-- Toolbar (Responsive 2-level structure on mobile, 1-level on desktop) -->
+      <div class="bg-slate-50/80 border-b border-slate-200 p-3 sm:px-5 sm:py-3.5 space-y-2.5">
+        <!-- Top Row: View Switch & Stats -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="inline-flex p-0.5 sm:p-1 bg-slate-200/70 rounded-xl text-xs font-medium text-slate-600">
+            <button id="viewTimelineBtn" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer">
+              時間軸模式
+            </button>
+            <button id="viewParagraphBtn" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              純文字段落
+            </button>
+          </div>
+
+          <div class="text-[11px] sm:text-xs text-slate-500 flex items-center gap-2 sm:gap-3">
+            <span>段落：<b id="statSegments" class="text-slate-700">0</b></span>
+            <span>字數：<b id="statWords" class="text-slate-700">0</b></span>
+            <span id="sourceBadge" class="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+              YouTube 官方字幕
+            </span>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Search & Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Search input -->
+          <div class="relative flex-1 min-w-[100px]">
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="搜尋逐字稿..."
+              class="w-full pl-7 pr-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-red-500"
+            />
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </div>
+
+          <!-- AI Summary Button -->
+          <button
+            id="aiSummaryBtn"
+            onclick="toggleAiSummary()"
+            class="px-2.5 sm:px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1 shadow-xs cursor-pointer active:scale-95 shrink-0"
+            title="自動分析並生成 3~5 大精華重點"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <span>AI 摘要</span>
+          </button>
+
+          <!-- Copy Button -->
+          <button
+            id="copyBtn"
+            class="px-2.5 sm:px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 shrink-0"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+            </svg>
+            <span>複製</span>
+          </button>
+
+          <!-- Download Dropdown -->
+          <div class="relative inline-block text-left shrink-0" id="downloadDropdownWrap">
+            <button
+              id="downloadBtn"
+              class="px-2.5 sm:px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1 shadow-sm cursor-pointer active:scale-95"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              <span>下載</span>
+              <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div id="downloadMenu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-40 text-xs">
+              <button onclick="downloadFormat('txt')" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between text-slate-700 cursor-pointer">
+                <span>純文字檔 (含時間戳)</span>
+                <span class="text-[10px] bg-slate-100 text-slate-600 px-1 py-0.5 rounded font-mono">.txt</span>
+              </button>
+              <button onclick="downloadFormat('raw_txt')" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between text-slate-700 cursor-pointer">
+                <span>乾淨文章 (無時間戳)</span>
+                <span class="text-[10px] bg-slate-100 text-slate-600 px-1 py-0.5 rounded font-mono">.txt</span>
+              </button>
+              <button onclick="downloadFormat('srt')" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between text-slate-700 cursor-pointer">
+                <span>標準字幕檔 (剪輯專用)</span>
+                <span class="text-[10px] bg-blue-100 text-blue-700 px-1 py-0.5 rounded font-mono">.srt</span>
+              </button>
+              <button onclick="downloadFormat('vtt')" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between text-slate-700 cursor-pointer">
+                <span>網頁字幕檔</span>
+                <span class="text-[10px] bg-indigo-100 text-indigo-700 px-1 py-0.5 rounded font-mono">.vtt</span>
+              </button>
+              <div class="h-px bg-slate-100 my-1"></div>
+              <button onclick="downloadFormat('md')" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between text-slate-700 cursor-pointer">
+                <span>Markdown 筆記檔</span>
+                <span class="text-[10px] bg-emerald-100 text-emerald-700 px-1 py-0.5 rounded font-mono">.md</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Summary Card (Collapsible) -->
+      <div id="aiSummaryCard" class="hidden border-b border-purple-100 bg-gradient-to-b from-purple-50/70 to-white p-3.5 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-1.5 sm:space-x-2">
+            <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center text-xs font-bold">✨</span>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900">AI 核心精華重點提煉</h4>
+            <span class="text-[9px] sm:text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-semibold hidden xs:inline">即時智能分析</span>
+          </div>
+          <div class="flex items-center space-x-1.5">
+            <button onclick="copyAiSummaryText()" class="text-xs text-purple-700 hover:text-purple-900 px-2 sm:px-2.5 py-1 bg-white border border-purple-200 rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              <span>複製</span>
+            </button>
+            <button onclick="document.getElementById('aiSummaryCard').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="aiSummaryLoading" class="py-4 text-center text-xs text-purple-600 flex items-center justify-center gap-2">
+          <div class="w-4 h-4 rounded-full border-2 border-purple-600 border-t-transparent animate-spin"></div>
+          <span>正在閱讀逐字稿並提煉核心重點...</span>
+        </div>
+
+        <div id="aiSummaryContent" class="hidden space-y-2.5 text-xs sm:text-sm text-slate-700">
+          <!-- Overview -->
+          <div class="bg-white/90 p-3 rounded-xl border border-purple-100 space-y-1">
+            <div class="text-[10px] sm:text-[11px] font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1">
+              <span>💡 核心主題概要</span>
+            </div>
+            <p id="summaryOverview" class="text-slate-800 leading-relaxed"></p>
+          </div>
+
+          <!-- Key Points -->
+          <div class="bg-white/90 p-3 rounded-xl border border-purple-100 space-y-1.5">
+            <div class="text-[10px] sm:text-[11px] font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1">
+              <span>📌 關鍵重點</span>
+            </div>
+            <ul id="summaryPointsList" class="space-y-1.5 list-none"></ul>
+          </div>
+
+          <!-- Conclusion -->
+          <div class="bg-white/90 p-3 rounded-xl border border-purple-100 space-y-1">
+            <div class="text-[10px] sm:text-[11px] font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1">
+              <span>🎯 主要結論與建議</span>
+            </div>
+            <p id="summaryConclusion" class="text-slate-800 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transcript Content Display -->
+      <div id="contentContainer" class="p-3 sm:p-6 max-h-[60vh] sm:max-h-[600px] overflow-y-auto custom-scrollbar space-y-2 sm:space-y-3 bg-white">
+        <!-- Rendered lines will appear here -->
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Auth Modal (Login / Register) -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 transition-all duration-200">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200/80 space-y-4 relative max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <!-- Close button -->
+      <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer p-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-200 text-sm font-semibold">
+        <button id="tabLogin" onclick="switchAuthTab('login')" class="flex-1 pb-3 text-red-600 border-b-2 border-red-600 transition text-center cursor-pointer">
+          會員登入
+        </button>
+        <button id="tabRegister" onclick="switchAuthTab('register')" class="flex-1 pb-3 text-slate-400 hover:text-slate-600 border-b-2 border-transparent transition text-center cursor-pointer">
+          免費註冊
+        </button>
+      </div>
+
+      <!-- Custom Prompt / Alert (Dynamic) -->
+      <div id="authCustomHint" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-800 flex items-center gap-2">
+        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+        <span id="authCustomHintText">請先登入會員以繼續</span>
+      </div>
+
+      <!-- Feature Highlight -->
+      <div class="bg-red-50 border border-red-100/80 rounded-xl p-2.5 sm:p-3 text-xs text-red-800 flex items-start gap-2">
+        <svg class="w-4 h-4 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+        <div class="text-[11px] leading-relaxed">
+          <span class="font-bold">會員權益：</span>普通會員登入後每天享 <b>3 次免費轉換</b>，自建歷史存檔隨時查閱。
+        </div>
+      </div>
+
+      <!-- Auth Form -->
+      <form onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">用戶名稱 (Username)</label>
+          <input
+            id="authUsername"
+            type="text"
+            required
+            placeholder="請輸入用戶名 (英文字母/數字，至少3字元)"
+            class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-red-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">密碼 (Password)</label>
+          <input
+            id="authPassword"
+            type="password"
+            required
+            placeholder="請輸入密碼 (至少6字元)"
+            class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-red-500"
+          />
+        </div>
+
+        <div id="authErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200"></div>
+
+        <button
+          type="submit"
+          id="authSubmitBtn"
+          class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-semibold text-sm rounded-xl transition shadow-xs cursor-pointer active:scale-98"
+        >
+          立即登入
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- User Personal History Modal -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 transition-all duration-200">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-3 sm:space-y-4 relative max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="flex items-center space-x-2">
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-red-100 text-red-700 flex items-center justify-center text-sm">📜</span>
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">我的轉錄歷史紀錄</h3>
+            <p class="text-[10px] sm:text-xs text-slate-400">免扣額度隨時重新載入或下載逐字稿</p>
+          </div>
+        </div>
+        <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-0.5 min-h-[200px]" id="historyListContainer">
+        <div class="text-center text-slate-400 py-10 text-xs">正在載入歷史紀錄...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Change Password Modal -->
+  <div id="changePasswordModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 transition-all duration-200">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 relative">
+      <button onclick="closeChangePasswordModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <div>
+        <h3 class="text-base font-bold text-slate-900">修改個人登入密碼</h3>
+        <p class="text-xs text-slate-400">請輸入舊密碼與欲設定的新密碼</p>
+      </div>
+
+      <form onsubmit="handleChangePasswordSubmit(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">舊密碼 (Current Password)</label>
+          <input id="oldPwdInput" type="password" required class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-red-500" placeholder="請輸入舊密碼">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">新密碼 (New Password)</label>
+          <input id="newPwdInput" type="password" required class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-red-500" placeholder="新密碼 (至少6個字元)">
+        </div>
+        <div id="pwdErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 p-2 rounded-lg border border-rose-200"></div>
+
+        <button type="submit" id="pwdSubmitBtn" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl transition shadow-xs cursor-pointer active:scale-98">
+          確認儲存新密碼
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Super Admin Control Panel Modal (alexaikoaok) -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4 transition-all duration-200">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-3 sm:space-y-4 relative max-h-[92vh] flex flex-col">
+      <!-- Top Header -->
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="flex items-center space-x-2">
+          <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-sm font-bold shadow-2xs">👑</span>
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5">
+              超級會員管理控制台
+              <span class="text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded-full">alexaikoaok</span>
+            </h3>
+            <p class="text-[10px] sm:text-xs text-slate-400">管理註冊用戶、修改每日轉換上限與磁碟維護</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="loadAdminUsers()" class="px-2 py-1 text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition flex items-center gap-1 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span class="hidden sm:inline">重整</span>
+          </button>
+          <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin Tabs Navigation (Horizontal scrollable on mobile!) -->
+      <div class="flex border-b border-slate-200 text-xs font-bold space-x-3 overflow-x-auto no-scrollbar pb-0.5">
+        <button id="adminTabUsers" onclick="switchAdminTab('users')" class="pb-2 border-b-2 border-amber-600 text-amber-600 transition cursor-pointer whitespace-nowrap shrink-0">
+          👥 會員用戶管理
+        </button>
+        <button id="adminTabLogs" onclick="switchAdminTab('logs')" class="pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0">
+          📜 全站轉錄日誌
+        </button>
+        <button id="adminTabSystem" onclick="switchAdminTab('system')" class="pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0">
+          ⚙️ 系統設定與磁碟
+        </button>
+      </div>
+
+      <!-- Tab 1: Users Management Content -->
+      <div id="adminPaneUsers" class="space-y-2.5 flex-1 flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between">
+          <div class="text-xs text-slate-500">
+            全站會員數：<b id="adminStatTotalUsers" class="text-slate-800">0</b> 人
+          </div>
+          <button onclick="adminOpenCreateUserPrompt()" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold shadow-2xs transition flex items-center gap-1 cursor-pointer">
+            <span>➕ 手動新增會員</span>
+          </button>
+        </div>
+
+        <div class="text-[10px] text-slate-400 sm:hidden flex items-center gap-1">👈 左右滑動以檢視完整欄位與操作按鈕</div>
+
+        <div class="flex-1 overflow-x-auto overflow-y-auto custom-scrollbar border border-slate-200 rounded-xl min-h-[180px]">
+          <table class="w-full text-left text-xs min-w-[580px]">
+            <thead class="bg-slate-100 text-slate-600 uppercase font-semibold sticky top-0 border-b border-slate-200">
+              <tr>
+                <th class="p-2.5">ID</th>
+                <th class="p-2.5">用戶名稱</th>
+                <th class="p-2.5">身份角色</th>
+                <th class="p-2.5">今日額度</th>
+                <th class="p-2.5">歷史存檔</th>
+                <th class="p-2.5">註冊日期</th>
+                <th class="p-2.5 text-right">操作管理</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersTbody" class="divide-y divide-slate-100">
+              <tr><td colspan="7" class="p-4 text-center text-slate-400">載入用戶資料中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Logs Content -->
+      <div id="adminPaneLogs" class="hidden space-y-2.5 flex-1 flex flex-col overflow-hidden">
+        <div class="text-xs text-slate-500">全站近期轉錄稽核日誌：</div>
+        <div class="text-[10px] text-slate-400 sm:hidden flex items-center gap-1">👈 左右滑動以檢視完整日誌欄位</div>
+        <div class="flex-1 overflow-x-auto overflow-y-auto custom-scrollbar border border-slate-200 rounded-xl min-h-[180px]">
+          <table class="w-full text-left text-xs min-w-[500px]">
+            <thead class="bg-slate-100 text-slate-600 uppercase font-semibold sticky top-0 border-b border-slate-200">
+              <tr>
+                <th class="p-2.5">時間</th>
+                <th class="p-2.5">會員帳號</th>
+                <th class="p-2.5">影片標題</th>
+                <th class="p-2.5">來源類型</th>
+                <th class="p-2.5">時長</th>
+              </tr>
+            </thead>
+            <tbody id="adminLogsTbody" class="divide-y divide-slate-100">
+              <tr><td colspan="5" class="p-4 text-center text-slate-400">載入轉換日誌中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: System Settings & Disk Content -->
+      <div id="adminPaneSystem" class="hidden space-y-3 flex-1 overflow-y-auto custom-scrollbar pr-0.5">
+        <!-- Default Quota Settings Card -->
+        <div class="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-2">
+          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">全域普通會員預設每日轉換次數</h4>
+          <p class="text-xs text-slate-500">新註冊或未單獨指定額度的會員，每天自動分配的免費次數：</p>
+          <div class="flex items-center space-x-2">
+            <input id="adminGlobalLimitInput" type="number" min="0" class="w-28 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-1 focus:ring-amber-500">
+            <button onclick="adminSaveGlobalLimit()" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold transition cursor-pointer">
+              儲存設定
+            </button>
+          </div>
+        </div>
+
+        <!-- Groq Cloud API Key Card -->
+        <div class="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+              <span>⚡️ Groq 雲端極速 Whisper 加速 (免費)</span>
+            </h4>
+            <span id="adminGroqBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+              檢查中...
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            免費接入 Groq 雲端 LPU 算力，享有 <b>Whisper Large V3</b> 頂級模型，轉錄速度提升 <b>20 倍</b>（10分鐘影片僅需 2~3 秒）：
+          </p>
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <input id="adminGroqKeyInput" type="password" placeholder="請輸入 Groq API Key (gsk_...)" class="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-1 focus:ring-amber-500">
+              <button onclick="adminSaveGroqKey()" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-semibold transition cursor-pointer shrink-0">
+                儲存 Key
+              </button>
+            </div>
+            <div class="text-[11px] text-slate-400 flex items-center justify-between">
+              <span>💡 永久免費、免綁信用卡</span>
+              <a href="https://console.groq.com/keys" target="_blank" class="text-amber-600 hover:underline flex items-center gap-0.5">
+                <span>前往 Groq 免費領取 Key ➔</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Disk Temp Cache Cleanup Card -->
+        <div class="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-2">
+          <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Mac 本機音訊暫存維護</h4>
+          <p class="text-xs text-slate-500">下載並轉錄 YouTube 音訊產生的快取檔案。點擊一鍵清理可安全釋放硬碟空間：</p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between bg-white p-3 rounded-lg border border-slate-200 text-xs gap-2">
+            <div>
+              <span>暫存檔案：<b id="adminDiskFiles" class="text-slate-800">0</b> 個</span>
+              <span class="ml-3">佔用：<b id="adminDiskMb" class="text-slate-800 font-mono">0.00</b> MB</span>
+            </div>
+            <button onclick="adminCleanDiskAction()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              <span>一鍵清理暫存</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 sm:py-6 text-center text-[11px] text-slate-400">
+    <p>YouTube 音訊轉文字本地工作室 · 會員專享每日免費轉錄額度與歷史存檔</p>
+  </footer>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 bg-slate-900 text-white text-xs px-3.5 py-2.5 rounded-xl shadow-xl transition-opacity duration-200 opacity-0 pointer-events-none z-50 flex items-center gap-2">
+    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+    </svg>
+    <span id="toastMsg">已複製到剪貼簿</span>
+  </div>
+
+  <script>
+    // State
+    let currentVideoData = null;
+    let currentTranscriptData = null;
+    let currentHistoryId = null;
+    let currentSummaryData = null;
+    let currentView = 'timeline'; // 'timeline' or 'paragraph'
+    let timerInterval = null;
+    let timerSeconds = 0;
+
+    // Member Auth & Quota State
+    let authToken = localStorage.getItem('auth_token') || null;
+    let currentUser = null;
+    let currentUserQuota = null;
+    let currentAuthMode = 'login'; // 'login' or 'register'
+
+    // DOM Elements
+    const urlInput = document.getElementById('urlInput');
+    const clearBtn = document.getElementById('clearBtn');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const startBtn = document.getElementById('startBtn');
+    const toggleAdvBtn = document.getElementById('toggleAdvBtn');
+    const advPanel = document.getElementById('advPanel');
+    const advChevron = document.getElementById('advChevron');
+    const modelSizeSelect = document.getElementById('modelSizeSelect');
+    const languageSelect = document.getElementById('languageSelect');
+    const videoCard = document.getElementById('videoCard');
+    const loaderCard = document.getElementById('loaderCard');
+    const errorCard = document.getElementById('errorCard');
+    const errorDesc = document.getElementById('errorDesc');
+    const resultSection = document.getElementById('resultSection');
+    const contentContainer = document.getElementById('contentContainer');
+    const searchInput = document.getElementById('searchInput');
+    const copyBtn = document.getElementById('copyBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const downloadMenu = document.getElementById('downloadMenu');
+
+    // Mode Selector Tiles dynamic border highlight
+    const modeInputs = document.querySelectorAll('input[name="transcribeMode"]');
+    modeInputs.forEach(input => {
+      input.addEventListener('change', updateModeTileStyles);
+    });
+
+    function updateModeTileStyles() {
+      document.querySelectorAll('.mode-tile').forEach(label => {
+        const inp = label.querySelector('input[name="transcribeMode"]');
+        if (inp && inp.checked) {
+          label.className = 'mode-tile relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl border border-red-500 bg-red-50/40 text-red-700 cursor-pointer transition select-none text-center shadow-2xs';
+        } else {
+          label.className = 'mode-tile relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer transition select-none text-center';
+        }
+      });
+    }
+
+    // User Dropdown Menu Handlers
+    window.toggleUserMenu = function(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('userMenuDropdown');
+      menu.classList.toggle('hidden');
+    };
+
+    window.closeUserMenu = function() {
+      const menu = document.getElementById('userMenuDropdown');
+      if (menu) menu.classList.add('hidden');
+    };
+
+    // Toggle Clear Button
+    urlInput.addEventListener('input', () => {
+      clearBtn.classList.toggle('hidden', !urlInput.value);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      urlInput.value = '';
+      clearBtn.classList.add('hidden');
+      urlInput.focus();
+    });
+
+    // Paste from clipboard
+    pasteBtn.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        urlInput.value = text;
+        clearBtn.classList.remove('hidden');
+        urlInput.focus();
+      } catch (err) {
+        showToast('無法存取剪貼簿，請使用 Ctrl+V / Cmd+V 貼上');
+      }
+    });
+
+    // Enter Key
+    urlInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        startProcess();
+      }
+    });
+
+    // Toggle Advanced Panel
+    toggleAdvBtn.addEventListener('click', () => {
+      const isHidden = advPanel.classList.toggle('hidden');
+      advChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+
+    // Toggle Download Menu
+    downloadBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      downloadMenu.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', () => {
+      downloadMenu.classList.add('hidden');
+      closeUserMenu();
+    });
+
+    // View Switchers
+    document.getElementById('viewTimelineBtn').addEventListener('click', () => {
+      setView('timeline');
+    });
+    document.getElementById('viewParagraphBtn').addEventListener('click', () => {
+      setView('paragraph');
+    });
+
+    function setView(view) {
+      currentView = view;
+      const tBtn = document.getElementById('viewTimelineBtn');
+      const pBtn = document.getElementById('viewParagraphBtn');
+
+      if (view === 'timeline') {
+        tBtn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer font-semibold';
+        pBtn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        pBtn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer font-semibold';
+        tBtn.className = 'px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+      renderTranscript();
+    }
+
+    // Search filter
+    searchInput.addEventListener('input', () => {
+      renderTranscript();
+    });
+
+    // Start Process
+    startBtn.addEventListener('click', startProcess);
+
+    function formatTimeDisplay(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    // --- Authentication & Quota Functions ---
+
+    window.openAuthModal = function(mode = 'login', customHint = '') {
+      currentAuthMode = mode;
+      document.getElementById('authErrorMsg').classList.add('hidden');
+      document.getElementById('authUsername').value = '';
+      document.getElementById('authPassword').value = '';
+      
+      const hintBox = document.getElementById('authCustomHint');
+      if (customHint) {
+        document.getElementById('authCustomHintText').innerText = customHint;
+        hintBox.classList.remove('hidden');
+      } else {
+        hintBox.classList.add('hidden');
+      }
+
+      switchAuthTab(mode);
+      document.getElementById('authModal').classList.remove('hidden');
+    };
+
+    window.closeAuthModal = function() {
+      document.getElementById('authModal').classList.add('hidden');
+    };
+
+    window.switchAuthTab = function(mode) {
+      currentAuthMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabReg = document.getElementById('tabRegister');
+      const submitBtn = document.getElementById('authSubmitBtn');
+
+      if (mode === 'login') {
+        tabLogin.className = 'flex-1 pb-3 text-red-600 border-b-2 border-red-600 transition text-center cursor-pointer font-bold';
+        tabReg.className = 'flex-1 pb-3 text-slate-400 hover:text-slate-600 border-b-2 border-transparent transition text-center cursor-pointer';
+        submitBtn.innerText = '立即登入';
+      } else {
+        tabReg.className = 'flex-1 pb-3 text-red-600 border-b-2 border-red-600 transition text-center cursor-pointer font-bold';
+        tabLogin.className = 'flex-1 pb-3 text-slate-400 hover:text-slate-600 border-b-2 border-transparent transition text-center cursor-pointer';
+        submitBtn.innerText = '完成註冊並登入';
+      }
+    };
+
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      const username = document.getElementById('authUsername').value.trim();
+      const password = document.getElementById('authPassword').value.trim();
+      const errBox = document.getElementById('authErrorMsg');
+      errBox.classList.add('hidden');
+
+      if (!username || !password) return;
+
+      const endpoint = currentAuthMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || '帳號或密碼驗證失敗');
+        }
+
+        // Save token
+        authToken = data.token;
+        localStorage.setItem('auth_token', authToken);
+
+        // Update UI
+        updateAuthStateUI(data.user);
+        closeAuthModal();
+        showToast(currentAuthMode === 'login' ? `歡迎回來，${data.user.username}！` : `註冊成功！今日贈送 3 次免費轉錄！`);
+
+        // Refresh quota badge
+        fetchUserQuota();
+
+      } catch (err) {
+        errBox.innerText = err.message;
+        errBox.classList.remove('hidden');
+      }
+    };
+
+    async function checkAuthStatus() {
+      if (!authToken) {
+        updateAuthStateUI(null);
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.authenticated && data.user) {
+            updateAuthStateUI(data.user);
+            localStorage.setItem('auth_user', JSON.stringify(data.user));
+            if (data.quota) {
+              currentUserQuota = data.quota;
+              updateQuotaBadge(data.quota);
+            }
+          } else {
+            logoutUser(false);
+          }
+        } else {
+          logoutUser(false);
+        }
+      } catch (e) {
+        console.error('Check auth error', e);
+      }
+    }
+
+    function updateAuthStateUI(user) {
+      currentUser = user;
+      if (user) {
+        document.getElementById('guestNav').classList.add('hidden');
+        document.getElementById('memberNav').classList.remove('hidden');
+        document.getElementById('navUsername').innerText = user.username;
+        document.getElementById('menuUsername').innerText = user.username;
+        document.getElementById('userAvatar').innerText = (user.username || 'U')[0].toUpperCase();
+
+        const adminBtn = document.getElementById('adminNavBtn');
+        if (user.is_admin) {
+          adminBtn.classList.remove('hidden');
+        } else {
+          adminBtn.classList.add('hidden');
+        }
+      } else {
+        document.getElementById('guestNav').classList.remove('hidden');
+        document.getElementById('memberNav').classList.add('hidden');
+        const adminBtn = document.getElementById('adminNavBtn');
+        if (adminBtn) adminBtn.classList.add('hidden');
+      }
+    }
+
+    async function fetchUserQuota() {
+      if (!authToken) return;
+      try {
+        const res = await fetch('/api/user/quota', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          currentUserQuota = data;
+          updateQuotaBadge(data);
+        }
+      } catch (e) {
+        console.error('Fetch quota error', e);
+      }
+    }
+
+    function updateQuotaBadge(quota) {
+      const badge = document.getElementById('navQuotaBadge');
+      if (quota.is_unlimited) {
+        badge.innerHTML = `<span class="text-amber-600 font-bold">無限次 (∞)</span>`;
+      } else {
+        const remaining = quota.remaining_today !== undefined ? quota.remaining_today : 3;
+        const total = quota.daily_limit || 3;
+        badge.innerText = `${remaining} / ${total}`;
+        if (remaining <= 0) {
+          badge.className = 'font-bold text-rose-600 font-mono';
+        } else {
+          badge.className = 'font-bold text-emerald-600 font-mono';
+        }
+      }
+    }
+
+    window.logoutUser = function(showNotice = true) {
+      if (authToken) {
+        fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        }).catch(() => {});
+      }
+      authToken = null;
+      currentUser = null;
+      currentUserQuota = null;
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
+      localStorage.removeItem('active_task_id');
+      updateAuthStateUI(null);
+      if (showNotice) {
+        showToast('已安全登出會員帳號');
+      }
+    };
+
+    // --- Server-Side Background Task Processing ---
+    let activeTaskId = localStorage.getItem('active_task_id') || null;
+    let pollInterval = null;
+    let sseAbortController = null;
+
+    async function startProcess() {
+      const url = urlInput.value.trim();
+      if (!url) {
+        showError('請貼上有效的 YouTube 影片網址');
+        return;
+      }
+
+      if (!authToken) {
+        openAuthModal('login', '請先登入會員以享有每日 3 次免費轉錄服務');
+        return;
+      }
+
+      // Hide results & errors
+      errorCard.classList.add('hidden');
+      resultSection.classList.add('hidden');
+      document.getElementById('aiSummaryCard').classList.add('hidden');
+      currentTranscriptData = null;
+      currentSummaryData = null;
+      currentHistoryId = null;
+
+      loaderCard.classList.remove('hidden');
+      startBtn.disabled = true;
+      startBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+      // Start local timer
+      timerSeconds = 0;
+      document.getElementById('timerText').innerText = `0 秒`;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerSeconds++;
+        const m = Math.floor(timerSeconds / 60);
+        const s = timerSeconds % 60;
+        document.getElementById('timerText').innerText = m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
+      }, 1000);
+
+      const mode = document.querySelector('input[name="transcribeMode"]:checked').value;
+      const modelSize = modelSizeSelect.value;
+      const language = languageSelect.value;
+
+      try {
+        // Step 1: Fetch Video Info
+        document.getElementById('loaderTitle').innerText = '正在讀取 YouTube 影片資訊...';
+        document.getElementById('loaderDesc').innerText = '正在抓取影片標題、封面縮圖與現有字幕清單...';
+
+        const infoRes = await fetch('/api/info', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken || ''}`
+          },
+          body: JSON.stringify({ url })
+        });
+
+        if (!infoRes.ok) {
+          const err = await infoRes.json().catch(() => ({}));
+          throw new Error(err.detail || '讀取影片資訊失敗');
+        }
+
+        const infoData = await infoRes.json();
+        currentVideoData = infoData.video;
+
+        // Render Video Preview Card
+        document.getElementById('videoThumb').src = currentVideoData.thumbnail || '';
+        document.getElementById('videoTitle').innerText = currentVideoData.title || '';
+        document.getElementById('videoTitle').title = currentVideoData.title || '';
+        document.getElementById('videoUploader').innerText = `上傳頻道：${currentVideoData.uploader || 'YouTube'}`;
+        document.getElementById('videoDuration').innerText = formatTimeDisplay(currentVideoData.duration || 0);
+
+        const captionBadge = document.getElementById('captionBadge');
+        if (infoData.has_subtitles) {
+          captionBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 inline-block';
+          captionBadge.innerText = `發現 ${infoData.subtitles.length} 個官方字幕`;
+        } else {
+          captionBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 inline-block';
+          captionBadge.innerText = '原片無字幕 · 將啟用 Whisper AI';
+        }
+        videoCard.classList.remove('hidden');
+
+        // Step 2: Start background task on server
+        document.getElementById('loaderTitle').innerText = '正在伺服器背景啟動轉錄任務...';
+        document.getElementById('loaderDesc').innerText = '伺服器背景排程中（即使切換分頁或關閉手機螢幕亦會持續完成）...';
+
+        const taskRes = await fetch('/api/tasks/start', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({
+            url: url,
+            mode: mode,
+            model_size: modelSize,
+            language: language,
+            video_title: currentVideoData.title || '',
+            uploader: currentVideoData.uploader || '',
+            thumbnail: currentVideoData.thumbnail || '',
+            duration: currentVideoData.duration || 0
+          })
+        });
+
+        if (!taskRes.ok) {
+          const err = await taskRes.json().catch(() => ({}));
+          if (taskRes.status === 401) {
+            openAuthModal('login', err.detail || '請先登入會員以使用服務');
+            return;
+          }
+          throw new Error(err.detail || '啟動背景任務失敗');
+        }
+
+        const taskData = await taskRes.json();
+        activeTaskId = taskData.task_id;
+        localStorage.setItem('active_task_id', activeTaskId);
+
+        // Step 3: Subscribe to task progress
+        subscribeToTask(activeTaskId);
+
+      } catch (err) {
+        showError(err.message || '發生未知錯誤');
+        clearInterval(timerInterval);
+        loaderCard.classList.add('hidden');
+        startBtn.disabled = false;
+        startBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      }
+    }
+
+    function subscribeToTask(taskId) {
+      if (pollInterval) clearInterval(pollInterval);
+      if (sseAbortController) sseAbortController.abort();
+
+      sseAbortController = new AbortController();
+
+      // Start SSE stream
+      const streamUrl = `/api/tasks/${taskId}/stream?token=${encodeURIComponent(authToken || '')}`;
+      
+      fetch(streamUrl, {
+        headers: { 'Authorization': `Bearer ${authToken || ''}` },
+        signal: sseAbortController.signal
+      }).then(async (response) => {
+        if (!response.ok) return;
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop();
+
+          for (const part of parts) {
+            const trimmed = part.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonText = trimmed.replace(/^data:\s*/, '');
+            try {
+              const event = JSON.parse(jsonText);
+              handleTaskEvent(event);
+            } catch(e) {}
+          }
+        }
+      }).catch((e) => {
+        // SSE disconnected (e.g. mobile tab suspended) - polling will take over
+      });
+
+      // Backup Polling heartbeat every 3 seconds (ensures mobile tab updates even when SSE is paused)
+      pollInterval = setInterval(async () => {
+        if (!activeTaskId) {
+          clearInterval(pollInterval);
+          return;
+        }
+        try {
+          const res = await fetch(`/api/tasks/${activeTaskId}/status`, {
+            headers: { 'Authorization': `Bearer ${authToken || ''}` }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.task) {
+              const task = data.task;
+              if (task.status === 'completed' && task.result) {
+                handleTaskEvent(task.result);
+              } else if (task.status === 'error') {
+                handleTaskEvent({ type: 'error', detail: task.error_detail || '轉錄發生錯誤' });
+              } else if (task.status === 'processing') {
+                handleTaskEvent({
+                  type: 'progress',
+                  percent: task.progress || 0,
+                  detail: task.stage_detail || '正在背景轉錄中...',
+                  eta_seconds: task.eta_seconds,
+                  current_time_str: task.current_time_str,
+                  total_time_str: task.total_time_str,
+                  latest_text: task.latest_text
+                });
+              }
+            }
+          }
+        } catch(e) {}
+      }, 3000);
+    }
+
+    function handleTaskEvent(event) {
+      if (event.type === 'progress') {
+        const pct = Math.min(100, Math.max(0, event.percent || 0));
+        document.getElementById('progressPercentNum').innerText = Math.round(pct);
+        document.getElementById('progressBarFill').style.width = `${pct}%`;
+
+        if (event.detail) {
+          document.getElementById('loaderDesc').innerText = event.detail;
+          document.getElementById('progressBarLabel').innerText = event.detail;
+        }
+
+        if (event.current_time_str && event.total_time_str) {
+          document.getElementById('audioPosText').innerText = `${event.current_time_str} / ${event.total_time_str}`;
+        }
+
+        if (event.eta_seconds !== null && event.eta_seconds !== undefined) {
+          const m = Math.floor(event.eta_seconds / 60);
+          const s = event.eta_seconds % 60;
+          document.getElementById('etaText').innerText = m > 0 ? `約 ${m} 分 ${s} 秒` : `約 ${s} 秒`;
+        } else if (pct >= 95) {
+          document.getElementById('etaText').innerText = '即將完成...';
+        }
+
+        if (event.latest_text) {
+          document.getElementById('liveSnippetCard').classList.remove('hidden');
+          document.getElementById('liveSnippetText').innerText = `"${event.latest_text}"`;
+          if (event.current_time_str) {
+            document.getElementById('liveSnippetTime').innerText = event.current_time_str;
+          }
+        }
+      } else if (event.type === 'complete') {
+        clearInterval(timerInterval);
+        if (pollInterval) clearInterval(pollInterval);
+        loaderCard.classList.add('hidden');
+        startBtn.disabled = false;
+        startBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+
+        currentTranscriptData = event.data;
+        currentHistoryId = event.history_id || null;
+
+        document.getElementById('statusMsg').innerHTML = `
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="text-emerald-700 font-semibold">轉錄完成！共 ${currentTranscriptData.segments.length} 個段落</span>
+        `;
+
+        if (event.quota) {
+          currentUserQuota = event.quota;
+          updateQuotaBadge(event.quota);
+        }
+
+        renderResults();
+        localStorage.removeItem('active_task_id');
+        activeTaskId = null;
+        showToast('🎉 影片已在背景成功轉錄完成！已存入歷史紀錄');
+      } else if (event.type === 'error') {
+        clearInterval(timerInterval);
+        if (pollInterval) clearInterval(pollInterval);
+        loaderCard.classList.add('hidden');
+        startBtn.disabled = false;
+        startBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        localStorage.removeItem('active_task_id');
+        activeTaskId = null;
+        showError(event.detail || '轉錄過程發生錯誤');
+      }
+    }
+
+    // Check active task on page load or when switching back to tab
+    async function checkActiveTask() {
+      if (!authToken) return;
+      try {
+        const res = await fetch('/api/tasks/active', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.has_active && data.task) {
+            const task = data.task;
+            activeTaskId = task.task_id;
+            localStorage.setItem('active_task_id', activeTaskId);
+
+            // Render video card if info exists
+            if (task.video_id) {
+              currentVideoData = {
+                id: task.video_id,
+                title: task.video_title,
+                uploader: task.video_uploader,
+                duration: task.video_duration,
+                thumbnail: task.video_thumbnail
+              };
+              document.getElementById('videoThumb').src = task.video_thumbnail || '';
+              document.getElementById('videoTitle').innerText = task.video_title || '';
+              document.getElementById('videoUploader').innerText = `上傳頻道：${task.video_uploader || 'YouTube'}`;
+              document.getElementById('videoDuration').innerText = formatTimeDisplay(task.video_duration || 0);
+              document.getElementById('captionBadge').className = 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 inline-block';
+              document.getElementById('captionBadge').innerText = '伺服器背景作業中...';
+              videoCard.classList.remove('hidden');
+            }
+
+            if (task.status === 'processing') {
+              loaderCard.classList.remove('hidden');
+              startBtn.disabled = true;
+              startBtn.classList.add('opacity-60', 'cursor-not-allowed');
+              subscribeToTask(activeTaskId);
+            } else if (task.status === 'completed' && task.result && !currentTranscriptData) {
+              handleTaskEvent(task.result);
+            }
+          }
+        }
+      } catch(e) {
+        console.error('Check active task error', e);
+      }
+    }
+
+    // Listen for tab switching / mobile screen wake
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkAuthStatus();
+        checkActiveTask();
+      }
+    });
+
+    function renderResults() {
+      if (!currentTranscriptData) return;
+
+      const sourceBadge = document.getElementById('sourceBadge');
+      if (currentTranscriptData.source === 'youtube_caption') {
+        sourceBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        sourceBadge.innerText = `YouTube 字幕 (${currentTranscriptData.language || '預設'})`;
+      } else if (currentTranscriptData.source === 'groq_cloud') {
+        sourceBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200';
+        sourceBadge.innerText = `⚡️ Groq 雲端極速 (Whisper Large V3 · ${currentTranscriptData.detected_language || '自動'})`;
+      } else {
+        sourceBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200';
+        sourceBadge.innerText = `Whisper AI (${currentTranscriptData.model} · ${currentTranscriptData.detected_language || '自動'})`;
+      }
+
+      // Stats
+      const segments = currentTranscriptData.segments;
+      const totalWords = segments.reduce((sum, s) => sum + s.text.length, 0);
+      document.getElementById('statSegments').innerText = segments.length;
+      document.getElementById('statWords').innerText = totalWords;
+
+      // Show container
+      resultSection.classList.remove('hidden');
+
+      renderTranscript();
+    }
+
+    function renderTranscript() {
+      if (!currentTranscriptData) return;
+
+      const segments = currentTranscriptData.segments;
+      const query = searchInput.value.trim().toLowerCase();
+      contentContainer.innerHTML = '';
+
+      if (segments.length === 0) {
+        contentContainer.innerHTML = `<div class="text-center text-slate-400 py-8 text-xs sm:text-sm">無文字內容</div>`;
+        return;
+      }
+
+      let filteredSegments = segments;
+      if (query) {
+        filteredSegments = segments.filter(s => s.text.toLowerCase().includes(query));
+      }
+
+      if (filteredSegments.length === 0) {
+        contentContainer.innerHTML = `<div class="text-center text-slate-400 py-8 text-xs sm:text-sm">找不到符合「${query}」的段落</div>`;
+        return;
+      }
+
+      if (currentView === 'timeline') {
+        filteredSegments.forEach((seg, index) => {
+          const item = document.createElement('div');
+          item.className = 'flex items-start gap-2.5 sm:gap-4 p-2 sm:p-2.5 rounded-xl hover:bg-slate-50 transition border border-transparent hover:border-slate-100 group';
+
+          let highlightedText = escapeHtml(seg.text);
+          if (query) {
+            const re = new RegExp(`(${query})`, 'gi');
+            highlightedText = highlightedText.replace(re, '<mark class="bg-amber-200 text-amber-900 rounded px-0.5">$1</mark>');
+          }
+
+          const videoId = currentVideoData ? currentVideoData.id : '';
+          const ytLink = `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(seg.start)}s`;
+
+          item.innerHTML = `
+            <a href="${ytLink}" target="_blank" title="前往 YouTube 對應播放點" class="shrink-0 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-slate-100 group-hover:bg-red-50 text-slate-600 group-hover:text-red-600 font-mono text-[10px] sm:text-xs font-semibold transition flex items-center gap-1 cursor-pointer">
+              <svg class="w-2.5 h-2.5 opacity-60" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <span>${seg.time_str}</span>
+            </a>
+            <div class="flex-1 text-slate-800 text-xs sm:text-sm leading-relaxed">${highlightedText}</div>
+            <button onclick="copySingleText('${escapeHtmlAttr(seg.text)}')" class="opacity-70 sm:opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600 p-1 rounded transition text-xs shrink-0 cursor-pointer" title="複製此段">
+              <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            </button>
+          `;
+          contentContainer.appendChild(item);
+        });
+      } else {
+        const pWrapper = document.createElement('div');
+        pWrapper.className = 'text-slate-800 text-xs sm:text-base leading-relaxed sm:leading-loose space-y-3 sm:space-y-4 px-1 sm:px-2';
+
+        let currentP = [];
+        filteredSegments.forEach((seg, i) => {
+          currentP.push(seg.text);
+          if (currentP.length >= 4 || i === filteredSegments.length - 1) {
+            const p = document.createElement('p');
+            let text = currentP.join(' ');
+            if (query) {
+              const re = new RegExp(`(${query})`, 'gi');
+              text = text.replace(re, '<mark class="bg-amber-200 text-amber-900 rounded px-0.5">$1</mark>');
+            } else {
+              text = escapeHtml(text);
+            }
+            p.innerHTML = text;
+            pWrapper.appendChild(p);
+            currentP = [];
+          }
+        });
+        contentContainer.appendChild(pWrapper);
+      }
+    }
+
+    // --- AI Summarization Handlers ---
+
+    window.toggleAiSummary = async function() {
+      const card = document.getElementById('aiSummaryCard');
+      if (!card.classList.contains('hidden')) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      if (!currentTranscriptData || !currentTranscriptData.segments || currentTranscriptData.segments.length === 0) {
+        showToast('請先轉錄完成影片');
+        return;
+      }
+
+      card.classList.remove('hidden');
+
+      if (currentSummaryData) {
+        displaySummary(currentSummaryData);
+        return;
+      }
+
+      document.getElementById('aiSummaryLoading').classList.remove('hidden');
+      document.getElementById('aiSummaryContent').classList.add('hidden');
+
+      try {
+        const title = currentVideoData ? currentVideoData.title : '影片重點摘要';
+        const res = await fetch('/api/summarize', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({
+            title: title,
+            segments: currentTranscriptData.segments,
+            history_id: currentHistoryId
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '生成摘要失敗');
+
+        currentSummaryData = data.summary;
+        displaySummary(currentSummaryData);
+
+      } catch (e) {
+        alert('AI 摘要生成失敗：' + e.message);
+        card.classList.add('hidden');
+      } finally {
+        document.getElementById('aiSummaryLoading').classList.add('hidden');
+      }
+    };
+
+    function displaySummary(summary) {
+      document.getElementById('summaryOverview').innerText = summary.overview || '';
+      document.getElementById('summaryConclusion').innerText = summary.conclusion || '';
+
+      const list = document.getElementById('summaryPointsList');
+      list.innerHTML = '';
+      (summary.key_points || []).forEach(p => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-1.5 sm:gap-2 text-slate-800 text-xs sm:text-sm';
+        li.innerHTML = `
+          <span class="font-mono text-[9px] sm:text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.2 sm:py-0.5 rounded font-semibold shrink-0 mt-0.5">${p.time_str}</span>
+          <span class="leading-relaxed">${escapeHtml(p.point)}</span>
+        `;
+        list.appendChild(li);
+      });
+
+      document.getElementById('aiSummaryContent').classList.remove('hidden');
+    }
+
+    window.copyAiSummaryText = function() {
+      if (!currentSummaryData) return;
+      let text = `【影片精華重點摘要】\n\n`;
+      text += `💡 核心主題：\n${currentSummaryData.overview}\n\n`;
+      text += `📌 關鍵重點：\n`;
+      (currentSummaryData.key_points || []).forEach((p, idx) => {
+        text += `${idx + 1}. [${p.time_str}] ${p.point}\n`;
+      });
+      text += `\n🎯 結論與建議：\n${currentSummaryData.conclusion}\n`;
+      navigator.clipboard.writeText(text);
+      showToast('已複製 AI 摘要至剪貼簿！');
+    };
+
+    // --- User History Handlers ---
+
+    window.openHistoryModal = async function() {
+      if (!currentUser) {
+        openAuthModal('login', '請先登入以檢視個人歷史紀錄');
+        return;
+      }
+      document.getElementById('historyModal').classList.remove('hidden');
+      loadUserHistory();
+    };
+
+    window.closeHistoryModal = function() {
+      document.getElementById('historyModal').classList.add('hidden');
+    };
+
+    async function loadUserHistory() {
+      const container = document.getElementById('historyListContainer');
+      container.innerHTML = `<div class="text-center text-slate-400 py-10 text-xs">正在載入歷史紀錄...</div>`;
+
+      try {
+        const res = await fetch('/api/history', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '載入歷史失敗');
+
+        if (!data.items || data.items.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-10 text-slate-400 text-xs space-y-2">
+              <svg class="w-8 h-8 mx-auto text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <p>您尚無轉錄歷史記錄。開始貼上影片轉換後，會自動保存在這裡！</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = '';
+        data.items.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-50 hover:bg-slate-100/80 transition p-2.5 sm:p-3 rounded-xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3.5';
+
+          const timeFormatted = formatTimeDisplay(item.duration || 0);
+          const dateStr = item.updated_at ? item.updated_at.split(' ')[0] : '';
+
+          card.innerHTML = `
+            <div class="flex items-center gap-2.5 flex-1 min-w-0">
+              <div class="relative w-20 h-14 sm:w-24 sm:h-16 rounded-lg overflow-hidden bg-slate-200 shrink-0">
+                <img src="${item.thumbnail}" alt="" class="w-full h-full object-cover">
+                <span class="absolute bottom-1 right-1 bg-black/80 text-white text-[9px] px-1 rounded font-mono">${timeFormatted}</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="text-xs sm:text-sm font-bold text-slate-900 truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
+                <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(item.uploader)} · ${dateStr}</p>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded font-medium bg-slate-200 text-slate-700 font-mono">${item.source}</span>
+                  ${item.has_summary ? `<span class="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded font-medium bg-purple-100 text-purple-700">含 AI 摘要</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-1.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
+              <button onclick="loadHistoryToMain(${item.id})" class="px-2.5 py-1 text-xs bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-lg font-medium transition cursor-pointer shadow-2xs flex items-center gap-1">
+                <span>載入逐字稿</span>
+              </button>
+              <button onclick="deleteHistoryItemAction(${item.id})" class="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer" title="刪除此紀錄">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+
+      } catch (e) {
+        container.innerHTML = `<div class="text-center text-rose-600 py-8 text-xs">載入失敗：${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    window.loadHistoryToMain = async function(historyId) {
+      try {
+        const res = await fetch(`/api/history/${historyId}`, {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '讀取失敗');
+
+        const item = data.item;
+        currentHistoryId = item.id;
+        currentVideoData = {
+          id: item.video_id,
+          title: item.title,
+          uploader: item.uploader,
+          duration: item.duration,
+          thumbnail: item.thumbnail
+        };
+        currentTranscriptData = {
+          source: item.source,
+          segments: item.segments || [],
+          full_text: item.full_text || ''
+        };
+
+        // Render card
+        document.getElementById('videoThumb').src = item.thumbnail || '';
+        document.getElementById('videoTitle').innerText = item.title || '';
+        document.getElementById('videoUploader').innerText = `上傳頻道：${item.uploader || 'YouTube'}`;
+        document.getElementById('videoDuration').innerText = formatTimeDisplay(item.duration || 0);
+        document.getElementById('captionBadge').className = 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 inline-block';
+        document.getElementById('captionBadge').innerText = '歷史存檔逐字稿 (免扣額度)';
+        document.getElementById('statusMsg').innerHTML = `<span class="text-purple-700 font-semibold">已載入歷史逐字稿記錄</span>`;
+        videoCard.classList.remove('hidden');
+
+        // Check if cached summary exists
+        if (item.summary_json) {
+          try {
+            currentSummaryData = JSON.parse(item.summary_json);
+          } catch(e) {
+            currentSummaryData = null;
+          }
+        } else {
+          currentSummaryData = null;
+        }
+
+        renderResults();
+        closeHistoryModal();
+        showToast('已成功載入歷史逐字稿！');
+
+      } catch (e) {
+        alert('載入失敗：' + e.message);
+      }
+    };
+
+    window.deleteHistoryItemAction = async function(historyId) {
+      if (!confirm('確定要刪除這筆歷史逐字稿記錄嗎？')) return;
+      try {
+        const res = await fetch(`/api/history/${historyId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        if (!res.ok) throw new Error('刪除失敗');
+        showToast('已刪除歷史紀錄');
+        loadUserHistory();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    // --- User Password Change Handlers ---
+
+    window.openChangePasswordModal = function() {
+      document.getElementById('pwdErrorMsg').classList.add('hidden');
+      document.getElementById('oldPwdInput').value = '';
+      document.getElementById('newPwdInput').value = '';
+      document.getElementById('changePasswordModal').classList.remove('hidden');
+    };
+
+    window.closeChangePasswordModal = function() {
+      document.getElementById('changePasswordModal').classList.add('hidden');
+    };
+
+    window.handleChangePasswordSubmit = async function(e) {
+      e.preventDefault();
+      const oldPassword = document.getElementById('oldPwdInput').value;
+      const newPassword = document.getElementById('newPwdInput').value;
+      const errBox = document.getElementById('pwdErrorMsg');
+      errBox.classList.add('hidden');
+
+      if (newPassword.length < 6) {
+        errBox.innerText = '新密碼長度至少需要 6 個字元';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/user/password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '修改密碼失敗');
+
+        closeChangePasswordModal();
+        showToast('密碼修改成功！');
+      } catch (err) {
+        errBox.innerText = err.message;
+        errBox.classList.remove('hidden');
+      }
+    };
+
+    // --- Super Admin Control Panel Handlers (alexaikoaok) ---
+
+    window.openAdminModal = function() {
+      if (!currentUser || !currentUser.is_admin) {
+        alert('無權限訪問此管理面板');
+        return;
+      }
+      document.getElementById('adminModal').classList.remove('hidden');
+      switchAdminTab('users');
+      loadAdminUsers();
+    };
+
+    window.closeAdminModal = function() {
+      document.getElementById('adminModal').classList.add('hidden');
+    };
+
+    window.switchAdminTab = function(tab) {
+      const tabUsers = document.getElementById('adminTabUsers');
+      const tabLogs = document.getElementById('adminTabLogs');
+      const tabSystem = document.getElementById('adminTabSystem');
+
+      const paneUsers = document.getElementById('adminPaneUsers');
+      const paneLogs = document.getElementById('adminPaneLogs');
+      const paneSystem = document.getElementById('adminPaneSystem');
+
+      tabUsers.className = 'pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0';
+      tabLogs.className = 'pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0';
+      tabSystem.className = 'pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0';
+
+      paneUsers.classList.add('hidden');
+      paneLogs.classList.add('hidden');
+      paneSystem.classList.add('hidden');
+
+      if (tab === 'users') {
+        tabUsers.className = 'pb-2 border-b-2 border-amber-600 text-amber-600 transition cursor-pointer whitespace-nowrap shrink-0 font-bold';
+        paneUsers.classList.remove('hidden');
+        loadAdminUsers();
+      } else if (tab === 'logs') {
+        tabLogs.className = 'pb-2 border-b-2 border-amber-600 text-amber-600 transition cursor-pointer whitespace-nowrap shrink-0 font-bold';
+        paneLogs.classList.remove('hidden');
+        loadAdminLogs();
+      } else if (tab === 'system') {
+        tabSystem.className = 'pb-2 border-b-2 border-amber-600 text-amber-600 transition cursor-pointer whitespace-nowrap shrink-0 font-bold';
+        paneSystem.classList.remove('hidden');
+        loadAdminSystem();
+      }
+    };
+
+    window.loadAdminUsers = async function() {
+      const tbody = document.getElementById('adminUsersTbody');
+      tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">正在讀取會員清單...</td></tr>`;
+
+      try {
+        const res = await fetch('/api/admin/users', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || '讀取失敗');
+        }
+        const data = await res.json();
+        document.getElementById('adminStatTotalUsers').innerText = data.total_users;
+
+        tbody.innerHTML = '';
+        data.users.forEach(u => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50 transition border-b border-slate-100';
+
+          const roleBadge = u.is_admin 
+            ? `<span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px] inline-flex items-center gap-1">👑 超級管理員</span>`
+            : `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full text-[10px]">一般會員</span>`;
+
+          const quotaDisplay = u.is_admin 
+            ? `<span class="text-amber-700 font-semibold font-mono">無限次 (∞)</span>`
+            : `<span class="font-mono font-bold ${u.remaining_today <= 0 ? 'text-rose-600' : 'text-slate-800'}">${u.used_today} / ${u.effective_limit} 次</span>`;
+
+          const dateStr = u.created_at ? u.created_at.split(' ')[0] : '--';
+
+          tr.innerHTML = `
+            <td class="p-2.5 font-mono text-slate-400">${u.id}</td>
+            <td class="p-2.5 font-bold text-slate-900">${escapeHtml(u.username)}</td>
+            <td class="p-2.5">${roleBadge}</td>
+            <td class="p-2.5">${quotaDisplay}</td>
+            <td class="p-2.5 font-mono text-slate-600">${u.saved_history_count || 0} 篇</td>
+            <td class="p-2.5 text-slate-500 font-mono">${dateStr}</td>
+            <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+              <button onclick="adminChangeQuotaPrompt(${u.id}, '${escapeHtmlAttr(u.username)}', ${u.effective_limit})" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-slate-700 transition cursor-pointer" title="修改每日轉換次數">
+                ✏️ 改額度
+              </button>
+              <button onclick="adminChangePasswordPrompt(${u.id}, '${escapeHtmlAttr(u.username)}')" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-slate-700 transition cursor-pointer" title="重設該用戶密碼">
+                🔑 改密碼
+              </button>
+              ${!u.is_admin ? `
+                <button onclick="adminDeleteUserPrompt(${u.id}, '${escapeHtmlAttr(u.username)}')" class="px-2 py-1 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded transition cursor-pointer" title="刪除用戶">
+                  🗑️
+                </button>
+              ` : ''}
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-rose-600">載入失敗：${escapeHtml(err.message)}</td></tr>`;
+      }
+    };
+
+    window.adminOpenCreateUserPrompt = async function() {
+      const username = prompt('請輸入欲建立的「新會員名稱」(至少3個字元)：');
+      if (!username || !username.trim()) return;
+      const password = prompt(`請輸入為【${username.trim()}】設定的「初始密碼」(至少6個字元)：`);
+      if (!password || password.trim().length < 6) {
+        alert('密碼長度至少需要 6 個字元');
+        return;
+      }
+      const limitStr = prompt(`請設定該會員「每日免費轉換額度上限」(預設3次，若留空則使用預設值)：`, '3');
+      const limit = limitStr ? parseInt(limitStr, 10) : 3;
+
+      try {
+        const res = await fetch('/api/admin/users/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({
+            username: username.trim(),
+            password: password.trim(),
+            daily_limit: limit
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '建立失敗');
+        showToast(data.message || '會員建立成功！');
+        loadAdminUsers();
+      } catch (e) {
+        alert('建立失敗：' + e.message);
+      }
+    };
+
+    window.adminChangeQuotaPrompt = async function(userId, username, currentLimit) {
+      const val = prompt(`請輸入為會員【${username}】設定的「每日免費轉換次數上限」：`, currentLimit);
+      if (val === null) return;
+      const newLimit = parseInt(val, 10);
+      if (isNaN(newLimit) || newLimit < 0) {
+        alert('請輸入大於或等於 0 的數字');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/admin/users/${userId}/quota`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ daily_limit: newLimit })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '設定失敗');
+        showToast(data.message || '額度設定成功！');
+        loadAdminUsers();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    window.adminChangePasswordPrompt = async function(userId, username) {
+      const newPwd = prompt(`請輸入為會員【${username}】設定的「新密碼」(至少6個字元)：`);
+      if (!newPwd) return;
+      if (newPwd.length < 6) {
+        alert('密碼長度至少需要 6 個字元');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/admin/users/${userId}/password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ new_password: newPwd })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '密碼重設失敗');
+        showToast(data.message || '密碼修改成功！');
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    window.adminDeleteUserPrompt = async function(userId, username) {
+      if (!confirm(`確定要徹底刪除會員【${username}】嗎？該用戶的所有歷史轉換記錄將被一併移除。`)) return;
+      try {
+        const res = await fetch(`/api/admin/users/${userId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '刪除失敗');
+        showToast('已成功刪除該用戶');
+        loadAdminUsers();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    window.loadAdminLogs = async function() {
+      const tbody = document.getElementById('adminLogsTbody');
+      tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">正在讀取全站日誌...</td></tr>`;
+
+      try {
+        const res = await fetch('/api/admin/logs', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '讀取失敗');
+
+        tbody.innerHTML = '';
+        if (!data.logs || data.logs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">目前尚無轉錄稽核日誌</td></tr>`;
+          return;
+        }
+
+        data.logs.forEach(log => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50 transition border-b border-slate-100';
+
+          tr.innerHTML = `
+            <td class="p-2.5 text-slate-500 font-mono">${log.created_at || '--'}</td>
+            <td class="p-2.5 font-bold text-slate-900">${escapeHtml(log.username || '訪客')}</td>
+            <td class="p-2.5 max-w-[200px] truncate" title="${escapeHtml(log.video_title || log.video_id)}">${escapeHtml(log.video_title || log.video_id)}</td>
+            <td class="p-2.5 font-mono text-[11px] text-slate-600">${log.mode || 'auto'}</td>
+            <td class="p-2.5 font-mono text-slate-500">${formatTimeDisplay(log.duration || 0)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-rose-600">載入日誌失敗：${escapeHtml(e.message)}</td></tr>`;
+      }
+    };
+
+    async function loadAdminSystem() {
+      try {
+        const resSet = await fetch('/api/admin/settings', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const dataSet = await resSet.json();
+        if (dataSet.success) {
+          document.getElementById('adminGlobalLimitInput').value = dataSet.default_daily_limit;
+
+          // Groq Status
+          const groqBadge = document.getElementById('adminGroqBadge');
+          const groqInput = document.getElementById('adminGroqKeyInput');
+          if (groqBadge && groqInput) {
+            if (dataSet.groq_configured) {
+              groqBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+              groqBadge.innerText = '⚡️ 已啟用 (Large V3 極速)';
+              groqInput.placeholder = `已配置: ${dataSet.groq_masked_key} (輸入新 Key 可替換)`;
+            } else {
+              groqBadge.className = 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+              groqBadge.innerText = '未配置 (使用本地 Whisper)';
+              groqInput.placeholder = '請輸入 Groq API Key (gsk_...)';
+            }
+          }
+        }
+
+        const resDisk = await fetch('/api/admin/system/disk', {
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const dataDisk = await resDisk.json();
+        if (dataDisk.success) {
+          document.getElementById('adminDiskFiles').innerText = dataDisk.disk.file_count;
+          document.getElementById('adminDiskMb').innerText = dataDisk.disk.total_mb;
+        }
+      } catch (e) {
+        console.error('System settings load error:', e);
+      }
+    }
+
+    window.adminSaveGlobalLimit = async function() {
+      const val = parseInt(document.getElementById('adminGlobalLimitInput').value, 10);
+      if (isNaN(val) || val < 0) {
+        alert('請輸入大於或等於 0 的數字');
+        return;
+      }
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ default_daily_limit: val })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '儲存失敗');
+        showToast(data.message);
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    window.adminSaveGroqKey = async function() {
+      const key = document.getElementById('adminGroqKeyInput').value.trim();
+      try {
+        const res = await fetch('/api/admin/settings/groq', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ groq_api_key: key })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '儲存失敗');
+        showToast(data.message);
+        document.getElementById('adminGroqKeyInput').value = '';
+        loadAdminSystem();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    window.adminCleanDiskAction = async function() {
+      if (!confirm('確定要清理 Mac 暫存資料夾嗎？此操作將刪除已下載的暫存音訊，不影響歷史逐字稿文字。')) return;
+      try {
+        const res = await fetch('/api/admin/system/disk/clean', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '清理失敗');
+        showToast(data.message);
+        loadAdminSystem();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    // --- Helper Copy & Download Functions ---
+
+    window.copySingleText = function(text) {
+      navigator.clipboard.writeText(text);
+      showToast('已複製該段落文字！');
+    };
+
+    copyBtn.addEventListener('click', () => {
+      if (!currentTranscriptData) return;
+      let textToCopy = '';
+      if (currentView === 'timeline') {
+        textToCopy = currentTranscriptData.segments.map(s => `[${s.time_str}] ${s.text}`).join('\n');
+      } else {
+        textToCopy = currentTranscriptData.segments.map(s => s.text).join('\n');
+      }
+      navigator.clipboard.writeText(textToCopy);
+      showToast('已將逐字稿全文複製至剪貼簿！');
+    });
+
+    window.downloadFormat = async function(format) {
+      if (!currentTranscriptData) return;
+
+      const title = currentVideoData ? currentVideoData.title : 'transcript';
+      try {
+        const res = await fetch('/api/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            format,
+            segments: currentTranscriptData.segments
+          })
+        });
+
+        if (!res.ok) throw new Error('下載生成失敗');
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        
+        let ext = format === 'raw_txt' ? 'txt' : format;
+        a.download = `${title.replace(/[\/*?:"<>|]/g, '')}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+        showToast(`已成功下載 .${ext} 文檔！`);
+      } catch (err) {
+        showError('文檔下載失敗：' + err.message);
+      }
+    };
+
+    function showError(msg) {
+      errorDesc.innerText = msg;
+      errorCard.classList.remove('hidden');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2500);
+    }
+
+    function escapeHtml(str) {
+      return (str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeHtmlAttr(str) {
+      return (str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // Initialize on boot: restore cached user immediately for zero-flicker UI
+    try {
+      const cachedUser = JSON.parse(localStorage.getItem('auth_user') || 'null');
+      if (cachedUser && authToken) {
+        updateAuthStateUI(cachedUser);
+      }
+    } catch(e) {}
+
+    // Validate with server and check active background tasks
+    checkAuthStatus();
+    checkActiveTask();
+  </script>
+</body>
+</html>

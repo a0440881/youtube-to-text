@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+.git/
+cloudflared
+cloudflared.log
+uvicorn.log
+temp/*
+!temp/.gitkeep
+database.db
