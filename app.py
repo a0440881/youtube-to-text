@@ -1391,11 +1391,11 @@ def requests_quote(string: str) -> str:
 # Mount static files and root page
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])
 async def healthz():
     return {"status": "ok"}
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     index_file = STATIC_DIR / "index.html"
     if index_file.exists():

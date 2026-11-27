@@ -12,7 +12,7 @@ RUN useradd -m -u 1000 user
 ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
-    PORT=7860
+    PORT=10000
 
 WORKDIR $HOME/app
 
@@ -30,8 +30,8 @@ COPY --chown=user:user . .
 # Ensure temp directory exists and is writable
 RUN mkdir -p temp && chown -R user:user temp
 
-# Expose Hugging Face Space default port
-EXPOSE 7860
+# Expose Render default web port
+EXPOSE 10000
 
-# Start server (supports dynamic PORT from Render or default 7860)
-CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-7860}"]
+# Start server (supports dynamic PORT from Render or default 10000)
+CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-10000}"]
