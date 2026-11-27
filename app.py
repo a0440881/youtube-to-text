@@ -412,32 +412,37 @@ async def get_video_info(req: InfoRequest):
 
     clean_url = f"https://www.youtube.com/watch?v= {video_id}".replace(" ", "")
 
-    # 1. Fetch metadata using yt-dlp without downloading media
-    ydl_opts = {
-        'skip_download': True,
-        'quiet': True,
-        'no_warnings': True,
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['android', 'ios', 'mweb']
-            }
-        }
-    }
-    
+    # 1. Fetch metadata using yt-dlp without downloading media (with client fallback)
     info_data = {}
-    try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            extracted = ydl.extract_info(clean_url, download=False)
-            if extracted:
-                info_data = {
-                    "id": video_id,
-                    "title": extracted.get("title", "未命名影片"),
-                    "uploader": extracted.get("uploader", extracted.get("channel", "未知作者")),
-                    "duration": extracted.get("duration", 0),
-                    "thumbnail": extracted.get("thumbnail") or f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg",
-                    "view_count": extracted.get("view_count", 0),
-                }
-    except Exception as e:
+    extracted = None
+    for clients in [['android', 'web'], ['android'], None]:
+        ydl_opts = {
+            'skip_download': True,
+            'quiet': True,
+            'no_warnings': True,
+            'nocheckcertificate': True,
+            'socket_timeout': 15,
+        }
+        if clients:
+            ydl_opts['extractor_args'] = {'youtube': {'player_client': clients}}
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                extracted = ydl.extract_info(clean_url, download=False)
+                if extracted:
+                    break
+        except Exception:
+            continue
+
+    if extracted:
+        info_data = {
+            "id": video_id,
+            "title": extracted.get("title", "未命名影片"),
+            "uploader": extracted.get("uploader", extracted.get("channel", "未知作者")),
+            "duration": extracted.get("duration", 0),
+            "thumbnail": extracted.get("thumbnail") or f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg",
+            "view_count": extracted.get("view_count", 0),
+        }
+    else:
         # Fallback basic info
         info_data = {
             "id": video_id,
@@ -662,49 +667,56 @@ def transcribe_with_whisper(
                     "detail": f"正在下載音訊串流 ({round(ratio * 100)}%)..."
                 })
 
-    # 1. Download audio
-    ydl_opts = {
-        'format': 'ba/b',
-        'outtmpl': output_template,
-        'ffmpeg_location': ffmpeg_path,
-        'progress_hooks': [ydl_progress_hook],
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['android', 'ios', 'mweb']
-            }
-        },
-        'postprocessors': [{
-            'key': 'FFmpegExtractAudio',
-            'preferredcodec': 'mp3',
-            'preferredquality': '64',
-        }],
-        'quiet': True,
-        'no_warnings': True,
-    }
-
+    # 1. Download audio with client fallback
     actual_audio_file = None
-    try:
-        if progress_callback:
-            progress_callback({
-                "stage": "download_start",
-                "percent": 10,
-                "detail": "準備下載影片音訊..."
-            })
+    last_dl_error = None
 
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([clean_url])
+    if progress_callback:
+        progress_callback({
+            "stage": "download_start",
+            "percent": 10,
+            "detail": "準備下載影片音訊..."
+        })
+
+    for clients in [['android', 'web'], ['android'], None]:
+        ydl_opts = {
+            'format': 'ba/b',
+            'outtmpl': output_template,
+            'ffmpeg_location': ffmpeg_path,
+            'progress_hooks': [ydl_progress_hook],
+            'postprocessors': [{
+                'key': 'FFmpegExtractAudio',
+                'preferredcodec': 'mp3',
+                'preferredquality': '64',
+            }],
+            'quiet': True,
+            'no_warnings': True,
+            'nocheckcertificate': True,
+            'socket_timeout': 30,
+        }
+        if clients:
+            ydl_opts['extractor_args'] = {'youtube': {'player_client': clients}}
         
-        expected_mp3 = str(TEMP_DIR / f"{video_id}_{file_id}.mp3")
-        if os.path.exists(expected_mp3):
-            actual_audio_file = expected_mp3
-        else:
-            # find matching files
-            for f in TEMP_DIR.glob(f"{video_id}_{file_id}.*"):
-                actual_audio_file = str(f)
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.download([clean_url])
+            
+            expected_mp3 = str(TEMP_DIR / f"{video_id}_{file_id}.mp3")
+            if os.path.exists(expected_mp3):
+                actual_audio_file = expected_mp3
                 break
-        
-        if not actual_audio_file or not os.path.exists(actual_audio_file):
-            raise Exception("音訊下載或轉換失敗，無法產生命名檔案。")
+            else:
+                for f in TEMP_DIR.glob(f"{video_id}_{file_id}.*"):
+                    actual_audio_file = str(f)
+                    break
+                if actual_audio_file:
+                    break
+        except Exception as e:
+            last_dl_error = e
+            continue
+
+    if not actual_audio_file or not os.path.exists(actual_audio_file):
+        raise Exception(f"音訊下載失敗：{last_dl_error or '無法獲取音訊串流'}")
 
         # --- Check for Groq Cloud API Acceleration (20x Faster) ---
         groq_key = get_groq_api_key()

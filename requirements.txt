@@ -1,6 +1,6 @@
 fastapi>=0.100.0
 uvicorn>=0.23.0
-yt-dlp>=2024.0.0
+yt-dlp>=2025.01.0
 youtube-transcript-api>=0.6.0
 faster-whisper>=1.0.0
 imageio-ffmpeg>=0.4.9
